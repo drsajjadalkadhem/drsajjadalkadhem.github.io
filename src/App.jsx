@@ -1,9 +1,9 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
-import {Home,FileText,Landmark,MapPin,CheckSquare,CalendarDays,Plus,Copy,Share2,Trash2,Check,Bell,Sunrise,CloudSun,ChevronRight,ChevronLeft,X,ImagePlus,ScanLine,ExternalLink,Mail,MessageCircle,Sparkles} from 'lucide-react';
+import {Home,FileText,Landmark,MapPin,CheckSquare,CalendarDays,Plus,Copy,Share2,Trash2,Check,Bell,Sunrise,CloudSun,ChevronRight,ChevronLeft,X,ImagePlus,ScanLine,ExternalLink,Mail,MessageCircle,Sparkles,AtSign,QrCode} from 'lucide-react';
 
 const KEY='yawmi-v1';
-const empty={docs:[],accounts:[],places:[],tasks:[],routine:[],shifts:[],countdowns:[],scheduleImg:''};
-const load=()=>{try{return{...empty,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch{return empty}};
+const empty={docs:[],accounts:[],places:[],tasks:[],routine:[],shifts:[],countdowns:[],scheduleImg:'',social:{ig1:'sajjady15',ig2:'sajjady15_picu',telegram:'',snapchat:'',whatsapp:'',x:'',tiktok:''}};
+const load=()=>{try{const d=JSON.parse(localStorage.getItem(KEY)||'{}');return{...empty,...d,social:{...empty.social,...(d.social||{})}}}catch{return empty}};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const todayStr=()=>new Date().toISOString().slice(0,10);
 const daysLeft=d=>d?Math.ceil((new Date(d+'T00:00:00')-new Date(todayStr()+'T00:00:00'))/864e5):null;
@@ -210,7 +210,7 @@ export default function App(){
   const todayTasks=data.tasks.filter(t=>!t.date||t.date===todayStr());
   const todayShift=data.shifts.find(s=>s.date===todayStr());
 
-  const tabs=[['home','الرئيسية',Home],['docs','الوثائق',FileText],['accounts','الحسابات',Landmark],['places','الأماكن',MapPin],['tasks','المهام',CheckSquare],['shifts','المناوبات',CalendarDays]];
+  const tabs=[['home','الرئيسية',Home],['docs','الوثائق',FileText],['accounts','الحسابات',Landmark],['places','الأماكن',MapPin],['tasks','المهام',CheckSquare],['shifts','المناوبات',CalendarDays],['social','حساباتي',AtSign]];
 
   return <div className="app">
     <div className="aurora"/>
@@ -300,6 +300,7 @@ export default function App(){
           </div></article>)}</div>}
       </Section>}
 
+      {tab==='social'&&<Social data={data} upd={upd} copy={copy} wa={wa} notify={notify}/>}
       {tab==='places'&&<Places data={data} upd={upd} setSheet={setSheet}/>}
 
       {tab==='tasks'&&<>
@@ -344,6 +345,53 @@ function CountdownCard({c,onEdit,onDelete}){
     {past?<p className="cd-past">🎊 حان الموعد!</p>:
     <div className="cd-units">{units.map(([v,l])=><div key={l} className="cd-unit"><b>{v}</b><span>{l}</span></div>)}</div>}
   </article>;
+}
+
+
+const SOCIALS=[
+ {k:'ig1',label:'إنستغرام — للأهالي والتصوير',icon:'📸',color:'#c13584',prefix:'@',url:v=>`https://instagram.com/${v.replace('@','')}`},
+ {k:'ig2',label:'إنستغرام — PICU للزملاء',icon:'🫀',color:'#833ab4',prefix:'@',url:v=>`https://instagram.com/${v.replace('@','')}`},
+ {k:'telegram',label:'تيليغرام',icon:'✈️',color:'#229ed9',prefix:'@',url:v=>`https://t.me/${v.replace('@','')}`},
+ {k:'snapchat',label:'سناب شات',icon:'👻',color:'#b8a600',prefix:'@',url:v=>`https://snapchat.com/add/${v.replace('@','')}`},
+ {k:'whatsapp',label:'واتساب',icon:'💬',color:'#128c4a',prefix:'+',url:v=>`https://wa.me/${v.replace(/[^0-9]/g,'')}`},
+ {k:'x',label:'منصة X',icon:'𝕏',color:'#111827',prefix:'@',url:v=>`https://x.com/${v.replace('@','')}`},
+ {k:'tiktok',label:'تيك توك',icon:'🎵',color:'#111827',prefix:'@',url:v=>`https://tiktok.com/@${v.replace('@','')}`},
+];
+function Social({data,upd,copy,wa,notify}){
+  const soc=data.social||{};
+  const[qr,setQr]=useState(null);
+  const filled=SOCIALS.filter(x=>(soc[x.k]||'').trim());
+  const shareText=['د. سجاد الكاظم — طبيب عناية مركزة أطفال 🧸','',
+    ...filled.map(x=>`${x.icon} ${x.label.split(' —')[0]}: ${x.url(soc[x.k].trim())}`)].join('\n');
+  return <>
+    <section className="card social-hero">
+      <div className="social-avatar">س</div>
+      <div><h2>د. سجاد الكاظم</h2><p>طبيب عناية مركزة أطفال 🧸 · أشرح للأهالي ما يُخيفهم، ببساطة 🤍</p></div>
+      <button className="btn small" onClick={()=>wa(shareText)}><Share2 size={15}/> شارك حساباتي</button>
+    </section>
+    <Section title="حساباتي">
+      <div className="cards">{SOCIALS.map(x=>{const v=(soc[x.k]||'').trim();const url=v?x.url(v):'';
+        return <article className="card social-card" key={x.k}>
+          <div className="bank-mark" style={{background:`linear-gradient(135deg,${x.color},${x.color}bb)`,width:56,height:56}}><span>{x.icon}</span></div>
+          <div className="item-body"><b>{x.label}</b>
+            <input className="social-input" dir="ltr" value={soc[x.k]||''}
+              placeholder={x.k==='whatsapp'?'9665xxxxxxxx':'username'}
+              onChange={e=>upd('social',s=>({...s,[x.k]:e.target.value}))}/>
+            {v&&<span dir="ltr" className="social-url">{url}</span>}
+          </div>
+          <div className="row-actions">
+            {v&&<><a className="btn small" href={url} target="_blank" rel="noreferrer"><ExternalLink size={15}/> فتح</a>
+            <button title="نسخ الرابط" onClick={()=>copy(url)}><Copy size={18}/></button>
+            <button title="مشاركة واتساب" onClick={()=>wa(`${x.label}: ${url}`)}><MessageCircle size={18}/></button>
+            <button title="رمز QR" onClick={()=>setQr(qr===x.k?null:x.k)}><QrCode size={18}/></button></>}
+          </div>
+          {qr===x.k&&v&&<div className="qr-box">
+            <img alt="QR" src={`https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=10&color=0a1f44&data=${encodeURIComponent(url)}`}/>
+            <span>امسح للوصول إلى {x.label}</span></div>}
+        </article>})}</div>
+      <p className="social-note">عدّل أي اسم مستخدم أو رقم وسيُحفظ تلقائيًا. زر «شارك حساباتي» يرسل كل روابطك برسالة واحدة مرتبة.</p>
+    </Section>
+  </>;
 }
 
 function Places({data,upd,setSheet}){
