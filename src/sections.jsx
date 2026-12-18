@@ -1,5 +1,5 @@
 import React,{useMemo,useState} from 'react';
-import {Plus,Copy,Share2,Trash2,Check,ExternalLink,Mail,MessageCircle,QrCode,Plane,Car,Target,Archive,GraduationCap,Users,IdCard,Search,Printer,Download,FileText,ImagePlus,CalendarDays,MapPin,Landmark,Home,FileBadge,Award,BookOpen,Briefcase,Stethoscope} from 'lucide-react';
+import {Plus,Copy,Share2,Trash2,Check,ExternalLink,Mail,MessageCircle,QrCode,Plane,Car,Target,Archive,GraduationCap,Users,IdCard,Search,Printer,Download,FileText,ImagePlus,CalendarDays,MapPin,Landmark,Home,FileBadge,Award,BookOpen,Briefcase,Stethoscope,Clock,Wrench} from './icons.jsx';
 
 export const fmtGreg=d=>new Intl.DateTimeFormat('ar-SA-u-ca-gregory',{day:'numeric',month:'long',year:'numeric'}).format(d);
 export const fmtHijri=d=>new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura',{day:'numeric',month:'long',year:'numeric'}).format(d);
@@ -15,14 +15,14 @@ const SOCIAL_URLS={
  telegram:v=>`https://t.me/${v.replace('@','')}`,snapchat:v=>`https://snapchat.com/add/${v.replace('@','')}`,
  whatsapp:v=>`https://wa.me/${v.replace(/[^0-9]/g,'')}`,x:v=>`https://x.com/${v.replace('@','')}`,
  tiktok:v=>`https://tiktok.com/@${v.replace('@','')}`};
-const SOCIAL_LABELS={ig1:'📸 إنستغرام',ig2:'🫀 إنستغرام PICU',telegram:'✈️ تيليغرام',snapchat:'👻 سناب شات',whatsapp:'💬 واتساب',x:'𝕏 منصة X',tiktok:'🎵 تيك توك'};
+const SOCIAL_LABELS={ig1:'إنستغرام',ig2:'إنستغرام PICU',telegram:'تيليغرام',snapchat:'سناب شات',whatsapp:'واتساب',x:'منصة X',tiktok:'تيك توك'};
 
 /* 1) بطاقة تعريف رقمية */
 export function ProfileCard({data,copy,wa,notify}){
   const soc=data.social||{};
   const filled=Object.keys(SOCIAL_URLS).filter(k=>(soc[k]||'').trim());
   const cardUrl='https://drsajjadalkadhem.github.io/';
-  const text=['د. سجاد الكاظم','طبيب عناية مركزة أطفال 🧸','أشرح للأهالي ما يُخيفهم، ببساطة 🤍','',
+  const text=['د. سجاد الكاظم','طبيب عناية مركزة أطفال','أشرح للأهالي ما يُخيفهم، ببساطة','',
     ...filled.map(k=>`${SOCIAL_LABELS[k]}: ${SOCIAL_URLS[k](soc[k].trim())}`)].join('\n');
   const share=async()=>{if(navigator.share){try{await navigator.share({title:'د. سجاد الكاظم',text})}catch{}}else copy(text)};
   return <Section title="بطاقة التعريف الرقمية">
@@ -31,7 +31,7 @@ export function ProfileCard({data,copy,wa,notify}){
       <div className="social-avatar big">س</div>
       <h2>د. سجاد الكاظم</h2>
       <p className="pc-title">طبيب عناية مركزة أطفال · Pediatric Intensivist</p>
-      <p className="pc-tag">أشرح للأهالي ما يُخيفهم، ببساطة 🤍 · وبين المناوبات… أصوّر 📷</p>
+      <p className="pc-tag">أشرح للأهالي ما يُخيفهم، ببساطة · وبين المناوبات… أصوّر</p>
       <div className="pc-links">
         {filled.map(k=><a key={k} href={SOCIAL_URLS[k](soc[k].trim())} target="_blank" rel="noreferrer">{SOCIAL_LABELS[k]}<span dir="ltr">{soc[k].trim()}</span></a>)}
       </div>
@@ -56,10 +56,10 @@ export function Trips({data,upd,setSheet,copy,wa}){
     {trips.length===0?<Empty big text="أضف رحلتك القادمة: الوجهة والتواريخ والحجوزات والتذاكر والفندق، وسيظهر العدّ التنازلي لها تلقائيًا."/>:
     <div className="cards">{trips.map(t=>{const n=daysLeft(t.from);return <article className="card item trip" key={t.id}>
       {t.img?<img className="doc-img" src={t.img} alt=""/>:<div className="avatar"><Plane/></div>}
-      <div className="item-body"><b>✈️ {t.title}</b>
+      <div className="item-body"><b>{t.title}</b>
         <span>{fmtDate(t.from)}{t.to?` ← ${fmtDate(t.to)}`:''}</span>
         {n!==null&&n>=0&&<span className="badge green">باقي {n} يوم على السفر</span>}
-        {t.flight&&<span>🛫 {t.flight}</span>}{t.hotel&&<span>🏨 {t.hotel}</span>}
+        {t.flight&&<span>الطيران: {t.flight}</span>}{t.hotel&&<span>الفندق: {t.hotel}</span>}
         {t.booking&&<span dir="ltr" className="num">رقم الحجز: {t.booking}</span>}
         {t.notes&&<span>{t.notes}</span>}
         {(t.files||[]).length>0&&<div className="file-chips">{t.files.map((f,i)=>
@@ -67,7 +67,7 @@ export function Trips({data,upd,setSheet,copy,wa}){
           <span key={i} className="file-chip"><FileText size={14}/> {f.name}</span>)}</div>}
       </div>
       <div className="row-actions">
-        <button title="واتساب" onClick={()=>wa(`✈️ ${t.title}\n${fmtDate(t.from)}${t.flight?'\n'+t.flight:''}${t.hotel?'\n🏨 '+t.hotel:''}${t.booking?'\nرقم الحجز: '+t.booking:''}`)}><MessageCircle size={18}/></button>
+        <button title="واتساب" onClick={()=>wa(`${t.title}\n${fmtDate(t.from)}${t.flight?'\n'+t.flight:''}${t.hotel?'\nالفندق: '+t.hotel:''}${t.booking?'\nرقم الحجز: '+t.booking:''}`)}><MessageCircle size={18}/></button>
         <button title="تعديل" onClick={()=>setSheet({kind:'trip',item:t})}><FileText size={18}/></button>
         <button title="حذف" onClick={()=>upd('trips',a=>a.filter(x=>x.id!==t.id))}><Trash2 size={18}/></button>
       </div></article>})}</div>}
@@ -101,11 +101,11 @@ export function Cars({data,upd,setSheet,wa}){
     {cars.length===0?<Empty big text="أضف كل سيارة: الاستمارة والتأمين وتواريخ انتهائها وموعد الصيانة، وسأنبهك قبل انتهاء أي منها."/>:
     <div className="cards">{cars.map(c=><article className="card item" key={c.id}>
       {c.img?<img className="doc-img" src={c.img} alt=""/>:<div className="avatar"><Car/></div>}
-      <div className="item-body"><b>🚗 {c.name}</b>
+      <div className="item-body"><b>{c.name}</b>
         {c.plate&&<span>اللوحة: {c.plate}</span>}
         {expiryBadge('الاستمارة',c.registrationExpiry)}
         {expiryBadge('التأمين',c.insuranceExpiry)}
-        {c.nextService&&<span>🔧 الصيانة القادمة: {fmtDate(c.nextService)}{c.serviceKm?` عند ${c.serviceKm} كم`:''}</span>}
+        {c.nextService&&<span>الصيانة القادمة: {fmtDate(c.nextService)}{c.serviceKm?` عند ${c.serviceKm} كم`:''}</span>}
         {c.insuranceCompany&&<span>شركة التأمين: {c.insuranceCompany}{c.policy?` · وثيقة ${c.policy}`:''}</span>}
         {c.notes&&<span>{c.notes}</span>}
       </div>
@@ -122,7 +122,7 @@ export function Goals({data,upd,setSheet}){
   return <Section title="أهداف ومتابعة" action={()=>setSheet({kind:'goal'})} actionLabel="هدف جديد">
     {goals.length===0?<Empty big text="أضف هدفًا صحيًا أو قراءة أو تصوير، وحرّك نسبة الإنجاز كل ما تقدمت."/>:
     <div className="cards">{goals.map(g=><article className="card goal" key={g.id}>
-      <div className="cd-head"><b>{g.emoji||'🎯'} {g.title}</b>
+      <div className="cd-head"><b><Target size={20}/> {g.title}</b>
         <span className="row-actions"><button title="تعديل" onClick={()=>setSheet({kind:'goal',item:g})}><FileText size={16}/></button>
         <button title="حذف" onClick={()=>upd('goals',a=>a.filter(x=>x.id!==g.id))}><Trash2 size={16}/></button></span></div>
       {g.category&&<span className="badge green">{g.category}</span>}
@@ -131,7 +131,7 @@ export function Goals({data,upd,setSheet}){
       <div className="goal-row"><b>{g.progress||0}%</b>
         <input type="range" min="0" max="100" step="5" value={g.progress||0}
           onChange={e=>upd('goals',a=>a.map(x=>x.id===g.id?{...x,progress:+e.target.value}:x))}/>
-        {(g.progress||0)>=100&&<span>🎉 أنجزته!</span>}</div>
+        {(g.progress||0)>=100&&<span>أنجزته</span>}</div>
       {g.notes&&<p className="social-note">{g.notes}</p>}
     </article>)}</div>}
   </Section>;

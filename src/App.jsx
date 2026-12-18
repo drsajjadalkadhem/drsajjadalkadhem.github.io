@@ -1,5 +1,5 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
-import {Home,FileText,Landmark,MapPin,CheckSquare,CalendarDays,Plus,Copy,Share2,Trash2,Check,Bell,Sunrise,CloudSun,ChevronRight,ChevronLeft,X,ImagePlus,ScanLine,ExternalLink,Mail,MessageCircle,Sparkles,AtSign,QrCode,LayoutGrid,Plane,Car,Target,Archive,GraduationCap,Users,IdCard} from 'lucide-react';
+import {Home,FileText,Landmark,MapPin,CheckSquare,CalendarDays,Plus,Copy,Share2,Trash2,Check,Bell,Sunrise,CloudSun,ChevronRight,ChevronLeft,X,ImagePlus,ScanLine,ExternalLink,Mail,MessageCircle,Sparkles,AtSign,QrCode,LayoutGrid,Plane,Car,Target,Archive,GraduationCap,Users,IdCard,Camera,HeartPulse,Send,Ghost,Music,Clock} from './icons.jsx';
 import {ProfileCard,Trips,Family,Cars,Goals,Vault,CV,More,CV_KINDS,VAULT_CATS,CV_SEED,mergeCV} from './sections.jsx';
 
 const KEY='yawmi-v1';
@@ -156,7 +156,7 @@ function BankMark({iban,bank,size=56}){
   const b=bankFromIban(iban||'')||Object.values(BANKS).find(x=>bank&&bank.includes(x.short.split(' ')[0]));
   const color=b?b.color:'#123a7d';
   return <div className="bank-mark" style={{background:`linear-gradient(135deg,${color},${color}cc)`,width:size,height:size}}>
-    <span>{b?b.mark:'🏦'}</span></div>;
+    <span>{b?b.mark:<Landmark size={22}/>}</span></div>;
 }
 async function pdfText(file){
   if(!window.pdfjsLib){await new Promise((res,rej)=>{const s=document.createElement('script');
@@ -203,7 +203,7 @@ export default function App(){
 
   const notify=m=>{setToast(m);setTimeout(()=>setToast(''),2600)};
   const upd=(k,fn)=>setData(d=>({...d,[k]:fn(d[k])}));
-  const copy=async t=>{try{await navigator.clipboard.writeText(t);notify('تم النسخ ✓')}catch{notify('تعذر النسخ')}};
+  const copy=async t=>{try{await navigator.clipboard.writeText(t);notify('تم النسخ')}catch{notify('تعذر النسخ')}};
   const shareText=t=>{if(navigator.share)navigator.share({text:t}).catch(()=>{});else copy(t)};
   const wa=t=>window.open('https://wa.me/?text='+encodeURIComponent(t),'_blank');
 
@@ -258,7 +258,7 @@ export default function App(){
         </div>
 
         <section>
-          <div className="sec-head"><h2 className="cd-title">⏳ العدّ التنازلي للمناسبات</h2>
+          <div className="sec-head"><h2 className="cd-title">العدّ التنازلي <span>للمناسبات القادمة</span></h2>
             <button className="btn small" onClick={()=>setSheet({kind:'countdown'})}><Plus size={15}/> مناسبة</button></div>
           {(data.countdowns||[]).length===0?<div className="card"><Empty text="أضف مناسبة قادمة — سفر، عيد ميلاد، إجازة — وشاهد العدّ التنازلي الحي."/></div>:
           <div className="cards">{[...data.countdowns].sort((a,b)=>a.date.localeCompare(b.date)).map(c=>
@@ -355,41 +355,41 @@ function CountdownCard({c,onEdit,onDelete}){
   const d=Math.floor(abs/864e5),h=Math.floor(abs/36e5)%24,mi=Math.floor(abs/6e4)%60,s=Math.floor(abs/1e3)%60;
   const units=[[d,'يوم'],[h,'ساعة'],[mi,'دقيقة'],[s,'ثانية']];
   return <article className="card countdown">
-    <div className="cd-head"><b>{c.emoji||'🎉'} {c.title}</b>
+    <div className="cd-head"><b><Clock size={20}/> {c.title}</b>
       <span className="row-actions"><button title="تعديل" onClick={onEdit}><Sparkles size={16}/></button>
       <button title="حذف" onClick={onDelete}><Trash2 size={16}/></button></span></div>
     <span className="cd-date">{fmtDate(c.date)}{c.time?` · ${c.time}`:''}</span>
-    {past?<p className="cd-past">🎊 حان الموعد!</p>:
+    {past?<p className="cd-past">حان الموعد</p>:
     <div className="cd-units">{units.map(([v,l])=><div key={l} className="cd-unit"><b>{v}</b><span>{l}</span></div>)}</div>}
   </article>;
 }
 
 
 const SOCIALS=[
- {k:'ig1',label:'إنستغرام — للأهالي والتصوير',icon:'📸',color:'#c13584',prefix:'@',url:v=>`https://instagram.com/${v.replace('@','')}`},
- {k:'ig2',label:'إنستغرام — PICU للزملاء',icon:'🫀',color:'#833ab4',prefix:'@',url:v=>`https://instagram.com/${v.replace('@','')}`},
- {k:'telegram',label:'تيليغرام',icon:'✈️',color:'#229ed9',prefix:'@',url:v=>`https://t.me/${v.replace('@','')}`},
- {k:'snapchat',label:'سناب شات',icon:'👻',color:'#b8a600',prefix:'@',url:v=>`https://snapchat.com/add/${v.replace('@','')}`},
- {k:'whatsapp',label:'واتساب',icon:'💬',color:'#128c4a',prefix:'+',url:v=>`https://wa.me/${v.replace(/[^0-9]/g,'')}`},
- {k:'x',label:'منصة X',icon:'𝕏',color:'#111827',prefix:'@',url:v=>`https://x.com/${v.replace('@','')}`},
- {k:'tiktok',label:'تيك توك',icon:'🎵',color:'#111827',prefix:'@',url:v=>`https://tiktok.com/@${v.replace('@','')}`},
+ {k:'ig1',label:'إنستغرام — للأهالي والتصوير',icon:Camera,color:'#c13584',prefix:'@',url:v=>`https://instagram.com/${v.replace('@','')}`},
+ {k:'ig2',label:'إنستغرام — PICU للزملاء',icon:HeartPulse,color:'#833ab4',prefix:'@',url:v=>`https://instagram.com/${v.replace('@','')}`},
+ {k:'telegram',label:'تيليغرام',icon:Send,color:'#229ed9',prefix:'@',url:v=>`https://t.me/${v.replace('@','')}`},
+ {k:'snapchat',label:'سناب شات',icon:Ghost,color:'#b8a600',prefix:'@',url:v=>`https://snapchat.com/add/${v.replace('@','')}`},
+ {k:'whatsapp',label:'واتساب',icon:MessageCircle,color:'#128c4a',prefix:'+',url:v=>`https://wa.me/${v.replace(/[^0-9]/g,'')}`},
+ {k:'x',label:'منصة X',icon:X,color:'#111827',prefix:'@',url:v=>`https://x.com/${v.replace('@','')}`},
+ {k:'tiktok',label:'تيك توك',icon:Music,color:'#111827',prefix:'@',url:v=>`https://tiktok.com/@${v.replace('@','')}`},
 ];
 function Social({data,upd,copy,wa,notify}){
   const soc=data.social||{};
   const[qr,setQr]=useState(null);
   const filled=SOCIALS.filter(x=>(soc[x.k]||'').trim());
-  const shareText=['د. سجاد الكاظم — طبيب عناية مركزة أطفال 🧸','',
-    ...filled.map(x=>`${x.icon} ${x.label.split(' —')[0]}: ${x.url(soc[x.k].trim())}`)].join('\n');
+  const shareText=['د. سجاد الكاظم — طبيب عناية مركزة أطفال','',
+    ...filled.map(x=>`${x.label.split(' —')[0]}: ${x.url(soc[x.k].trim())}`)].join('\n');
   return <>
     <section className="card social-hero">
       <div className="social-avatar">س</div>
-      <div><h2>د. سجاد الكاظم</h2><p>طبيب عناية مركزة أطفال 🧸 · أشرح للأهالي ما يُخيفهم، ببساطة 🤍</p></div>
+      <div><h2>د. سجاد الكاظم</h2><p>طبيب عناية مركزة أطفال · أشرح للأهالي ما يُخيفهم، ببساطة</p></div>
       <button className="btn small" onClick={()=>wa(shareText)}><Share2 size={15}/> شارك حساباتي</button>
     </section>
     <Section title="حساباتي">
       <div className="cards">{SOCIALS.map(x=>{const v=(soc[x.k]||'').trim();const url=v?x.url(v):'';
         return <article className="card social-card" key={x.k}>
-          <div className="bank-mark" style={{background:`linear-gradient(135deg,${x.color},${x.color}bb)`,width:56,height:56}}><span>{x.icon}</span></div>
+          <div className="bank-mark" style={{background:`linear-gradient(135deg,${x.color},${x.color}bb)`,width:56,height:56}}><span><x.icon size={24}/></span></div>
           <div className="item-body"><b>{x.label}</b>
             <input className="social-input" dir="ltr" value={soc[x.k]||''}
               placeholder={x.k==='whatsapp'?'9665xxxxxxxx':'username'}
@@ -452,7 +452,7 @@ function Shifts({data,upd,setSheet,notify}){
       <div className="card">
         {data.scheduleImg?<img className="schedule" src={data.scheduleImg} alt="جدول المناوبات"/>:<Empty text="ارفع صورة جدولك الشهري للرجوع لها بسرعة."/>}
         <label className="btn file-btn"><ImagePlus size={17}/> رفع صورة الجدول
-          <input type="file" accept="image/*" hidden onChange={async e=>{const f=e.target.files[0];if(f){upd('scheduleImg',()=> '');const img=await compress(f,1600);upd('scheduleImg',()=>img);notify('تم حفظ الجدول ✓')}}}/></label>
+          <input type="file" accept="image/*" hidden onChange={async e=>{const f=e.target.files[0];if(f){upd('scheduleImg',()=> '');const img=await compress(f,1600);upd('scheduleImg',()=>img);notify('تم حفظ الجدول')}}}/></label>
       </div>
     </Section>
   </>;
@@ -487,7 +487,7 @@ function PlaceForm({f,set,setF,notify}){
       {results.map((r,i)=><button key={i} className="place-result" onClick={()=>apply(r)}>
         <MapPin size={17}/><span><b>{r.name}</b><small>{r.category} · {r.city}، {r.country}</small></span></button>)}
     </div>}
-    {done&&<p className="place-done">✓ عبّيت البيانات، راجعها وعدّل أي شي قبل الحفظ.</p>}
+    {done&&<p className="place-done">عبّيت البيانات، راجعها وعدّل أي شي قبل الحفظ.</p>}
     <F k="name" label="اسم المكان"/><F k="country" label="الدولة"/><F k="city" label="المدينة"/><F k="area" label="الحي / المنطقة"/>
     <label className="field"><span>التصنيف</span><select value={f.category} onChange={e=>set('category',e.target.value)}>{cats.map(c=><option key={c}>{c}</option>)}</select></label>
     <F k="notes" label="ملاحظات"/><F k="maps" label="الرابط" dir="ltr"/>
@@ -495,7 +495,7 @@ function PlaceForm({f,set,setF,notify}){
 }
 
 function Sheet({sheet,close,upd,notify}){
-  const[f,setF]=useState({type:docTypes[0],category:cats[0],date:todayStr(),emoji:'🎉',kind:sheet.presetKind||'certificate',vaultCat:'شهادات',progress:0,files:[],...(sheet.item||{})});
+  const[f,setF]=useState({type:docTypes[0],category:cats[0],date:todayStr(),emoji:'',kind:sheet.presetKind||'certificate',vaultCat:'شهادات',progress:0,files:[],...(sheet.item||{})});
   const[busy,setBusy]=useState('');
   const set=(k,v)=>setF(s=>({...s,[k]:v}));
   const titles={doc:'وثيقة جديدة',account:'حساب بنكي جديد',place:'مكان مفضل',task:'مهمة جديدة',routine:'خطوة روتين',shift:'مناوبة جديدة',countdown:sheet.item?'تعديل المناسبة':'مناسبة جديدة',trip:sheet.item?'تعديل الرحلة':'رحلة جديدة',car:sheet.item?'تعديل السيارة':'سيارة جديدة',goal:sheet.item?'تعديل الهدف':'هدف جديد',vault:'ملف جديد للخزنة',cvEntry:sheet.item?'تعديل إدخال CV':'إدخال جديد في CV',cvCert:'إضافة شهادة / مؤتمر للـCV'};
@@ -527,7 +527,7 @@ function Sheet({sheet,close,upd,notify}){
       else if(file.type==='application/pdf'||/\.pdf$/i.test(file.name)){info=extractBank(await pdfText(file))}
       else{notify('ارفع صورة أو ملف PDF');setBusy('');return}
       setF(s=>({...s,bank:info.bank||s.bank,owner:info.owner||s.owner,iban:info.iban||s.iban,account:info.account||s.account}));
-      notify(info.iban?(info.valid?'تعرفت على البنك والآيبان ✓ راجع وأكد':'وجدت آيبانًا لكن تحققه غير مكتمل، راجعه'):'ما لقيت آيبانًا واضحًا، الصقه يدويًا');
+      notify(info.iban?(info.valid?'تعرفت على البنك والآيبان راجع وأكد':'وجدت آيبانًا لكن تحققه غير مكتمل، راجعه'):'ما لقيت آيبانًا واضحًا، الصقه يدويًا');
     }catch{notify('تعذرت القراءة، الصق الآيبان يدويًا')}
     setBusy('');
   };
@@ -589,7 +589,7 @@ function Sheet({sheet,close,upd,notify}){
       else if(file.size<2500000)list.push({name:file.name,data:await readFileData(file)});
       else list.push({name:file.name});
     }
-    set('files',list);notify('أضفت الملفات للرحلة ✓');
+    set('files',list);notify('أضفت الملفات للرحلة');
   };
 
   const save=()=>{
@@ -601,13 +601,13 @@ function Sheet({sheet,close,upd,notify}){
     if(sheet.kind==='routine'){if(!f.title)return notify('عبّ الخطوة');upd('routine',a=>[...a,{id,title:f.title,doneDate:''}])}
     if(sheet.kind==='shift'){if(!f.title||!f.date)return notify('عبّ العنوان والتاريخ');upd('shifts',a=>[...a,{id,title:f.title,date:f.date,time:f.time||''}])}
     if(sheet.kind==='countdown'){if(!f.title||!f.date)return notify('عبّ اسم المناسبة وتاريخها');
-      const item={id:sheet.item?sheet.item.id:id,title:f.title,date:f.date,time:f.time||'',emoji:f.emoji||'🎉'};
+      const item={id:sheet.item?sheet.item.id:id,title:f.title,date:f.date,time:f.time||'',emoji:''};
       upd('countdowns',a=>sheet.item?a.map(x=>x.id===item.id?item:x):[...a,item])}
 
     if(sheet.kind==='trip'){if(!f.title)return notify('عبّ وجهة الرحلة');
       const item={...f,id:sheet.item?sheet.item.id:id};
       upd('trips',a=>sheet.item?a.map(x=>x.id===item.id?item:x):[item,...a]);
-      if(f.from&&daysLeft(f.from)>=0)upd('countdowns',a=>a.some(c=>c.tripId===item.id)?a.map(c=>c.tripId===item.id?{...c,title:'سفر '+f.title,date:f.from}:c):[...a,{id:uid(),tripId:item.id,title:'سفر '+f.title,date:f.from,time:'',emoji:'✈️'}]);
+      if(f.from&&daysLeft(f.from)>=0)upd('countdowns',a=>a.some(c=>c.tripId===item.id)?a.map(c=>c.tripId===item.id?{...c,title:'سفر '+f.title,date:f.from}:c):[...a,{id:uid(),tripId:item.id,title:'سفر '+f.title,date:f.from,time:'',emoji:''}]);
     }
     if(sheet.kind==='car'){if(!f.name)return notify('عبّ اسم السيارة');
       const item={...f,id:sheet.item?sheet.item.id:id};
@@ -624,10 +624,10 @@ function Sheet({sheet,close,upd,notify}){
         return{...base,entries:sheet.item?entries.map(e=>e.id===entry.id?entry:e):[entry,...entries]}});
       if(sheet.kind==='cvCert'&&!sheet.item){
         upd('vault',a=>[{id:uid(),title:f.title,category:f.kind==='conference'?'مؤتمرات':'شهادات',date:f.date,notes:f.org||'',img:f.img||'',data:f.data||'',fileName:f.fileName||''},...a]);
-        notify('أضفتها إلى CV وخزنة الملفات ✓');close();return;
+        notify('أضفتها إلى CV وخزنة الملفات');close();return;
       }
     }
-    notify('تم الحفظ ✓');close();
+    notify('تم الحفظ');close();
   };
 
   const F=({k,label,...p})=><label className="field"><span>{label}</span><input value={f[k]||''} onChange={e=>set(k,e.target.value)} {...p}/></label>;
@@ -650,7 +650,7 @@ function Sheet({sheet,close,upd,notify}){
         <input type="file" accept="image/*,.pdf" hidden onChange={e=>onBankFile(e.target.files[0])}/></label>
       {(f.bank||f.iban)&&<div className="bank-preview"><BankMark iban={f.iban} bank={f.bank}/>
         <div><b>{f.bank||'بنك غير معروف بعد'}</b><span dir="ltr">{fmtIban(f.iban||'')}</span>
-        {f.iban&&<span className={'badge '+(ibanValid(cleanIban(f.iban))?'green':'amber')}>{ibanValid(cleanIban(f.iban))?'آيبان صحيح ✓':'تحقق من الآيبان'}</span>}</div></div>}
+        {f.iban&&<span className={'badge '+(ibanValid(cleanIban(f.iban))?'green':'amber')}>{ibanValid(cleanIban(f.iban))?'آيبان صحيح':'تحقق من الآيبان'}</span>}</div></div>}
       <label className="field"><span>أو الصق الآيبان هنا</span>
         <input dir="ltr" value={f.iban||''} placeholder="SA.." onChange={e=>onIbanPaste(e.target.value)}/></label>
       <F k="bank" label="البنك (يعبأ تلقائيًا)"/><F k="owner" label="اسم صاحب الحساب"/><F k="account" label="رقم الحساب" dir="ltr"/>
@@ -659,8 +659,6 @@ function Sheet({sheet,close,upd,notify}){
     {(sheet.kind==='task'||sheet.kind==='routine')&&<><F k="title" label={sheet.kind==='task'?'المهمة':'الخطوة'}/>{sheet.kind==='task'&&<F k="date" label="التاريخ" type="date"/>}</>}
     {sheet.kind==='shift'&&<><F k="title" label="المناوبة" placeholder="مثال: مناوبة PICU ليلية"/><F k="date" label="التاريخ" type="date"/><F k="time" label="الوقت" placeholder="مثال: 7م – 7ص"/></>}
     {sheet.kind==='countdown'&&<><F k="title" label="المناسبة" placeholder="مثال: سفر موريشيوس، عيد ميلاد، إجازة"/>
-      <label className="field"><span>الأيقونة</span><select value={f.emoji} onChange={e=>set('emoji',e.target.value)}>
-        {['🎉','✈️','🎂','🌙','🏖️','🎓','💍','👶','🏠','⭐'].map(e=><option key={e}>{e}</option>)}</select></label>
       <F k="date" label="التاريخ (ميلادي، ويظهر الهجري تلقائيًا)" type="date"/>
       {f.date&&<p className="place-done">{fmtDate(f.date)}</p>}
       <F k="time" label="الوقت (اختياري)" type="time"/></>}
@@ -692,8 +690,6 @@ function Sheet({sheet,close,upd,notify}){
       <F k="title" label="الهدف" placeholder="مثال: قراءة كتاب، وزن مثالي، 50 صورة"/>
       <label className="field"><span>التصنيف</span><select value={f.category} onChange={e=>set('category',e.target.value)}>
         {['صحة','قراءة','تصوير','مهني','عائلي','مالي','أخرى'].map(c=><option key={c}>{c}</option>)}</select></label>
-      <label className="field"><span>الأيقونة</span><select value={f.emoji} onChange={e=>set('emoji',e.target.value)}>
-        {['🎯','🏃','📚','📷','💪','🌙','⭐','❤️'].map(e=><option key={e}>{e}</option>)}</select></label>
       <label className="field"><span>نسبة الإنجاز: {f.progress||0}%</span>
         <input type="range" min="0" max="100" step="5" value={f.progress||0} onChange={e=>set('progress',+e.target.value)}/></label>
       <F k="deadline" label="الموعد المستهدف" type="date"/><F k="notes" label="ملاحظات"/>
