@@ -66,29 +66,37 @@ const SAUDI_CITIES = {
 const stripPostcode = s => cleanName(s).replace(/\b\d{4,6}(?:-\d{4})?\b/g, '').replace(/\s+/g, ' ').trim();
 
 /* عنوان Google بصيغة: الاسم، شارع، حي، مدينة رمز بريدي [, دولة] */
+const STREET_RE = /(^|\s)(طريق|شارع|street|st\.?|road|rd\.?|highway|hwy|avenue|ave\.?)(\s|$)/i;
+const DISTRICT_RE = /(^|\s)(حي|district|dist\.?)\s+(.+)$/i;
+export const postcodeOf = s => ((s || '').match(/(?<!\d)\d{5}(?!\d)/) || [])[0] || '';
 export function parseAddressParts(parts) {
   const p = (parts || []).map(x => cleanName(x)).filter(Boolean);
-  const out = { name: '', area: '', city: '', country: '' };
+  const out = { name: '', area: '', city: '', country: '', postcode: '' };
   if (!p.length) return out;
   out.name = usableName(p[0]);
   const rest = p.slice(1);
+  out.postcode = postcodeOf(rest.join(' '));
   if (!rest.length) return out;
   const lastKey = stripPostcode(rest[rest.length - 1]).toLowerCase();
-  if (COUNTRIES[lastKey]) {
-    out.country = COUNTRIES[lastKey];
-    rest.pop();
-  }
+  if (COUNTRIES[lastKey]) { out.country = COUNTRIES[lastKey]; rest.pop() }
+  // «طريق ... حي ...» في جزء واحد ليست مدينة: نستخرج الحي منها ونتركها بدون مدينة
+  const isStreetOrDistrict = x => STREET_RE.test(x) || DISTRICT_RE.test(x);
   if (rest.length) {
     const cityRaw = stripPostcode(rest[rest.length - 1]);
     const cityKey = cityRaw.toLowerCase();
-    out.city = SAUDI_CITIES[cityKey] || cityRaw;
-    if (SAUDI_CITIES[cityKey] && !out.country) out.country = 'السعودية';
-    rest.pop();
+    if (SAUDI_CITIES[cityKey] || (!isStreetOrDistrict(cityRaw) && cityRaw.split(' ').length <= 3)) {
+      out.city = SAUDI_CITIES[cityKey] || cityRaw;
+      if (SAUDI_CITIES[cityKey] && !out.country) out.country = 'السعودية';
+      rest.pop();
+    }
   }
-  if (rest.length) {
-    // الحي هو آخر جزء قبل المدينة؛ ما قبله شوارع/أوصاف
+  for (let i = rest.length - 1; i >= 0; i--) {
+    const m = stripPostcode(rest[i]).match(DISTRICT_RE);
+    if (m) { out.area = m[3].trim(); break }
+  }
+  if (!out.area && rest.length) {
     const areaRaw = stripPostcode(rest[rest.length - 1]);
-    if (areaRaw && !/^\d+$/.test(areaRaw) && areaRaw.length <= 60) out.area = areaRaw;
+    if (areaRaw && !/^\d+$/.test(areaRaw) && !STREET_RE.test(areaRaw) && areaRaw.length <= 60) out.area = areaRaw;
   }
   return out;
 }
@@ -138,7 +146,7 @@ export function parsePlaceUrl(rawInput) {
     else if (q.includes(',')) {
       const addr = parseAddressParts(q.split(','));
       out.name = out.name || addr.name;
-      out.area = addr.area; out.city = addr.city; out.country = addr.country;
+      out.area = addr.area; out.city = addr.city; out.country = addr.country; out.postcode = addr.postcode;
       out.query = out.name;
     } else out.query = usableName(q);
   }
@@ -362,17 +370,40 @@ export async function resolvePlaceInput(input, fetchImpl = fetch) {
       area: place.area || geo.area, city: place.city || geo.city, country: place.country || geo.country,
       _type: `${geo.type || ''} ${geo.cls || ''}` };
   }
-  if (place.name && (!place.country || !place.city)) {
-    try {
-      const rs = await searchGeo([place.name, place.area, place.city].filter(Boolean).join(', '), fetchImpl);
-      const b = rs[0];
-      // لا نأخذ نتيجة بعيدة عن الاسم/المدينة حتى لا نعبّي مكانًا غلط
-      if (b && (!place.city || !b.city || b.city.includes(place.city) || place.city.includes(b.city) ||
-          /[\u0600-\u06FF]/.test(place.city))) {
-        place = { ...place, area: place.area || b.area, city: place.city || b.city,
-          country: place.country || b.country, lat: place.lat ?? b.lat, lon: place.lon ?? b.lon };
-      }
-    } catch {}
+  const postcode = parsed.postcode || postcodeOf(safeDecode(text));
+  if (place.lat == null && (!place.country || !place.city)) {
+    // الاسم قد يحوي «|» أو لغتين: نجرّب كل صيغة، ثم الحي، ثم الرمز البريدي، ونأخذ أول نتيجة فيها إحداثيات
+    const parts = place.name.split(/\s*[|\/·•–—]\s*/).map(x => x.trim()).filter(Boolean);
+    const queries = [];
+    for (const part of parts) if (place.area) queries.push([part, place.area].join(' '));
+    if (place.area) queries.push(place.area + (postcode ? ' ' + postcode : ''));
+    for (const part of parts) queries.push([part, place.city].filter(Boolean).join(' '));
+    const seen = new Set();
+    for (const q of queries.filter(x => x && !seen.has(x) && seen.add(x)).slice(0, 4)) {
+      try {
+        const b = (await searchGeo(q, fetchImpl))[0];
+        if (b && b.lat != null) {
+          place = { ...place, area: place.area || b.area, city: place.city || b.city,
+            country: place.country || b.country, lat: b.lat, lon: b.lon, _type: b.category };
+          break;
+        }
+      } catch {}
+    }
+    if (place.lat == null && postcode) {
+      try {
+        const rs = await nominatim(fetchImpl,
+          `search?postalcode=${postcode}&countrycodes=sa&format=jsonv2&addressdetails=1&limit=1&accept-language=ar`);
+        const b = rs?.[0];
+        if (b) { const a = addrOf(b.address);
+          place = { ...place, city: place.city || a.city, country: place.country || a.country, lat: +b.lat, lon: +b.lon } }
+      } catch {}
+    }
+  }
+  if (place.lat != null && (!place.city || !place.country)) {
+    let geo = null;
+    try { geo = await reverseGeo(place.lat, place.lon, fetchImpl) } catch {}
+    if (!geo || (!geo.city && !geo.country)) { try { geo = await reverseFallback(place.lat, place.lon, fetchImpl) } catch {} }
+    if (geo) place = { ...place, area: place.area || geo.area, city: place.city || geo.city, country: place.country || geo.country };
   }
   place = await enrichAddress(place, fetchImpl);
   if (!place.name) return { needsName: true, maps: text,
