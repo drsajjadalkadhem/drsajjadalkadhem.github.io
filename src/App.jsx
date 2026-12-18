@@ -2,6 +2,7 @@ import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {Home,FileText,Landmark,MapPin,CheckSquare,CalendarDays,Plus,Copy,Share2,Trash2,Check,Bell,Sunrise,CloudSun,ChevronRight,ChevronLeft,X,ImagePlus,ScanLine,ExternalLink,Mail,MessageCircle,Sparkles,AtSign,QrCode,LayoutGrid,Plane,Car,Target,Archive,GraduationCap,Users,IdCard,Camera,HeartPulse,Send,Ghost,Music,Clock,RefreshCw} from './icons.jsx';
 import {ProfileCard,Trips,Family,Cars,Goals,Vault,CV,More,CV_KINDS,VAULT_CATS,CV_SEED,mergeCV} from './sections.jsx';
 import {SyncSection,loadMeta,saveMeta,diffMeta,mergeData,loadConfig,loadSession,cloudPull,cloudPush} from './sync.jsx';
+import {resolvePlaceInput,BANKS,bankFromIban,cleanIban,ibanValid,fmtIban,extractBank,extractDocument,guessTitle,guessOrg,guessDate} from './extract.js';
 
 const KEY='yawmi-v1';
 const empty={docs:[],accounts:[],places:[],tasks:[],routine:[],shifts:[],countdowns:[],trips:[],cars:[],goals:[],vault:[],cv:null,scheduleImg:'',social:{ig1:'sajjady15',ig2:'sajjady15_picu',telegram:'',snapchat:'',whatsapp:'',x:'',tiktok:''}};
@@ -15,175 +16,143 @@ const fmtDate=s=>{if(!s)return'—';const d=new Date(s+'T00:00:00');return`${fmt
 const docTypes=['هوية','استمارة سيارة','تأمين سيارة','كرت عائلة','هوية ابنة','صورة شخصية 4×6','جواز سفر','رخصة قيادة','أخرى'];
 const cats=['مطعم','قهوة','تسوق','طبيعة','ترفيه','إقامة','أخرى'];
 
-const catGuess=s=>{s=(s||'').toLowerCase();
-  if(/مطعم|restaurant|kitchen|grill|burger|pizza|sushi|cafe restaurant|مأكولات|شاورما|برجر/.test(s))return'مطعم';
-  if(/كافيه|قهوة|coffee|cafe|café|bakery|مخبز|حلويات|dessert/.test(s))return'قهوة';
-  if(/فندق|hotel|resort|منتجع|شقق|suites|inn\b/.test(s))return'إقامة';
-  if(/مول|mall|سوق|market|store|متجر|shopping/.test(s))return'تسوق';
-  if(/حديقة|park|شاطئ|beach|جبل|mountain|بحيرة|lake|وادي|طبيعة/.test(s))return'طبيعة';
-  if(/متحف|museum|سينما|cinema|ملاهي|ترفيه|aquarium|حديقة حيوان|zoo/.test(s))return'ترفيه';
-  return'أخرى'};
-
-const cleanName=s=>decodeURIComponent(s||'').replace(/\+/g,' ').replace(/[-_]+/g,' ').replace(/\s+/g,' ').trim()
-  .replace(/\s*[|·•-]\s*(Google Maps|خرائط Google|Tripadvisor|Instagram|Apple Maps).*$/i,'').trim();
-
-async function reverseGeo(lat,lon){
-  const r=await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=jsonv2&addressdetails=1&accept-language=ar`);
-  const j=await r.json();const a=j.address||{};
-  return{country:a.country||'',city:a.city||a.town||a.village||a.county||a.state||'',area:a.suburb||a.neighbourhood||a.city_district||'',
-    name:(j.name||'').trim(),type:j.type||'',cls:j.class||''};
-}
-async function searchGeo(q){
-  const r=await fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=jsonv2&addressdetails=1&limit=5&accept-language=ar`);
-  const j=await r.json();
-  return j.map(x=>{const a=x.address||{};return{name:(x.name||x.display_name.split(',')[0]).trim(),
-    country:a.country||'',city:a.city||a.town||a.village||a.county||a.state||'',area:a.suburb||a.neighbourhood||'',
-    lat:+x.lat,lon:+x.lon,category:catGuess(`${x.name} ${x.type} ${x.class}`),
-    maps:`https://www.google.com/maps/search/?api=1&query=${x.lat},${x.lon}`}});
-}
-
-function parsePlaceUrl(raw){
-  let u;try{u=new URL(raw.trim())}catch{return null}
-  const out={maps:raw.trim(),name:'',lat:null,lon:null,query:''};
-  const path=decodeURIComponent(u.pathname);
-  let m;
-  if(m=path.match(/\/maps\/place\/([^/@]+)/))out.name=cleanName(m[1]);
-  if(m=path.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/)){out.lat=+m[1];out.lon=+m[2]}
-  if(m=raw.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/)){out.lat=+m[1];out.lon=+m[2]}
-  const q=u.searchParams.get('q')||u.searchParams.get('query')||u.searchParams.get('destination')||u.searchParams.get('daddr')||'';
-  if(q){const cm=q.match(/^(-?\d+\.\d+),\s*(-?\d+\.\d+)$/);
-    if(cm){out.lat=+cm[1];out.lon=+cm[2]}else out.query=cleanName(q)}
-  if(m=path.match(/\/maps\/search\/([^/@]+)/))out.query=cleanName(m[1]);
-  if(u.hostname.includes('apple.com')){out.query=out.query||cleanName(u.searchParams.get('q')||'');
-    const ll=u.searchParams.get('ll')||u.searchParams.get('coordinate')||'';
-    const cm=ll.match(/(-?\d+\.\d+),\s*(-?\d+\.\d+)/);if(cm){out.lat=+cm[1];out.lon=+cm[2]}}
-  if(u.hostname.includes('tripadvisor')){const seg=path.split('/').filter(Boolean).pop()||'';
-    out.name=cleanName(seg.replace(/\.html$/,'').replace(/^Review-.*?-Reviews-/,'').replace(/^Restaurant_Review-.*?-Reviews-/,'').replace(/^Hotel_Review-.*?-Reviews-/,''))}
-  if(u.hostname.includes('instagram')){const seg=path.split('/').filter(Boolean);
-    if(seg[0]==='explore'&&seg[1]==='locations')out.name=cleanName(seg[3]||'');
-    else if(seg[0])out.name=cleanName(seg[0])}
-  if(!out.name&&!out.query&&!out.lat){
-    const seg=path.split('/').filter(Boolean).pop()||'';
-    if(seg.length>3&&!/^(maps|place|search|index\.html?)$/i.test(seg))out.name=cleanName(seg.replace(/\.(html?|php)$/i,''))}
-  out.name=out.name||out.query;
-  return out;
-}
-
-async function resolvePlaceInput(input){
-  const text=input.trim();
-  if(!/^https?:\/\//i.test(text)){
-    const results=await searchGeo(text);
-    if(!results.length)throw new Error('ما لقيت مكان بهذا الاسم، جرّب تضيف المدينة');
-    return{results};
-  }
-  let parsed=parsePlaceUrl(text);
-  // روابط مختصرة أو بلا بيانات: حاول تتبع التحويل، ثم قارئ صفحات كبديل
-  if(!parsed.lat&&!parsed.name||/maps\.app\.goo\.gl|goo\.gl|g\.co|bit\.ly|t\.co/.test(text)){
-    try{const r=await fetch(text,{redirect:'follow'});if(r.url&&r.url!==text){const p2=parsePlaceUrl(r.url);if(p2&&(p2.lat||p2.name))parsed={...p2,maps:text}}}catch{}
-  }
-  if(!parsed.lat&&!parsed.name){
-    try{const r=await fetch('https://r.jina.ai/'+text);const t=await r.text();
-      const title=(t.match(/^Title:\s*(.+)$/m)||[])[1]||'';
-      const cm=t.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/)||t.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/);
-      if(cm){parsed.lat=+cm[1];parsed.lon=+cm[2]}
-      if(title&&!/google maps/i.test(title))parsed.name=cleanName(title);
-    }catch{}
-  }
-  let geo={};
-  if(parsed.lat!=null){try{geo=await reverseGeo(parsed.lat,parsed.lon)}catch{}}
-  let name=parsed.name||geo.name||'';
-  // اسم بلا إحداثيات: ابحث عنه لتكملة الدولة والمدينة
-  if(name&&!geo.country){
-    try{const rs=await searchGeo(name);if(rs.length){const b=rs[0];
-      return{place:{name,country:b.country,city:b.city,area:b.area,category:catGuess(name+' '+b.category),maps:text,lat:b.lat,lon:b.lon}}}}catch{}
-  }
-  if(!name&&!geo.country)throw new Error('ما قدرت أقرأ هذا الرابط. اكتب اسم المكان بس، وأنا أكمل الباقي');
-  return{place:{name:name||'مكان',country:geo.country||'',city:geo.city||'',area:geo.area||'',
-    category:catGuess(`${name} ${geo.type||''} ${geo.cls||''}`),maps:text,lat:parsed.lat,lon:parsed.lon}};
-}
-
-
-// رموز البنوك السعودية في الآيبان (الخانتان 5-6)
-const BANKS={
- '05':{name:'مصرف الإنماء',short:'الإنماء',mark:'إن',color:'#7a1f2b'},
- '10':{name:'البنك الأهلي السعودي SNB',short:'الأهلي SNB',mark:'SNB',color:'#006747'},
- '15':{name:'بنك البلاد',short:'البلاد',mark:'بلاد',color:'#8a1538'},
- '20':{name:'بنك الرياض',short:'الرياض',mark:'رياض',color:'#003da5'},
- '30':{name:'البنك العربي الوطني ANB',short:'العربي ANB',mark:'ANB',color:'#005b4f'},
- '36':{name:'بنك D360',short:'D360',mark:'D360',color:'#111827'},
- '40':{name:'البنك الأهلي السعودي SNB (سامبا سابقًا)',short:'الأهلي SNB',mark:'SNB',color:'#006747'},
- '45':{name:'البنك السعودي الأول SAB',short:'الأول SAB',mark:'SAB',color:'#c8102e'},
- '50':{name:'البنك السعودي الأول SAB (الأول سابقًا)',short:'الأول SAB',mark:'SAB',color:'#c8102e'},
- '55':{name:'البنك السعودي الفرنسي BSF',short:'الفرنسي BSF',mark:'BSF',color:'#00539b'},
- '60':{name:'بنك الجزيرة',short:'الجزيرة',mark:'جزيرة',color:'#8c6a00'},
- '65':{name:'البنك السعودي للاستثمار SAIB',short:'الاستثمار',mark:'SAIB',color:'#00594c'},
- '80':{name:'مصرف الراجحي',short:'الراجحي',mark:'راجحي',color:'#0038a8'},
-};
-const normDigits=t=>(t||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
-const cleanIban=t=>normDigits(t).toUpperCase().replace(/[^A-Z0-9]/g,'');
-function ibanValid(iban){
-  if(!/^SA\d{22}$/.test(iban))return false;
-  const rearr=iban.slice(4)+iban.slice(0,4);let rem=0;
-  for(const ch of rearr){const v=ch>='A'?String(ch.charCodeAt(0)-55):ch;
-    for(const d of v)rem=(rem*10+ +d)%97}
-  return rem===1;
-}
-const fmtIban=i=>cleanIban(i).replace(/(.{4})/g,'$1 ').trim();
-function bankFromIban(iban){const c=cleanIban(iban);return BANKS[c.slice(4,6)]||null}
-function extractBank(text){
-  const t=normDigits(text||'');
-  const flat=t.toUpperCase().replace(/[^A-Z0-9]/g,'');
-  let iban=(flat.match(/SA\d{22}/)||[])[0]||'';
-  // إصلاح أخطاء OCR الشائعة داخل الآيبان
-  if(!iban){const m=flat.match(/SA[0-9OILSB]{22}/);if(m){const fix=m[0].replace(/O/g,'0').replace(/[IL]/g,'1').replace(/S/g,'5').replace(/B/g,'8');if(ibanValid(fix))iban=fix}}
-  const bank=bankFromIban(iban);
-  const acct=iban?iban.slice(6).replace(/^0+/,''):'';
-  // اسم صاحب الحساب: سطر بعد كلمات مفتاحية أو أطول سطر اسمي
-  let owner='';
-  const lines=t.split(/\n+/).map(x=>x.trim()).filter(Boolean);
-  for(let i=0;i<lines.length;i++){
-    if(/اسم صاحب الحساب|اسم المستفيد|account holder|beneficiary|account name|customer name/i.test(lines[i])){
-      const after=lines[i].replace(/.*?(اسم صاحب الحساب|اسم المستفيد|account holder|beneficiary|account name|customer name)\s*[:：-]?\s*/i,'').trim();
-      owner=after.length>2?after:(lines[i+1]||'');break}
-  }
-  if(!owner){const cand=lines.filter(l=>/^[A-Za-z\u0600-\u06FF .'-]{6,60}$/.test(l)&&!/bank|iban|account|بنك|مصرف|آيبان|حساب|شهادة|certificate|statement/i.test(l));
-    owner=cand.sort((a,b)=>b.length-a.length)[0]||''}
-  // اسم البنك من النص إن غاب الآيبان
-  let bankName=bank?bank.name:'';
-  if(!bankName){for(const b of Object.values(BANKS)){if(t.includes(b.short.replace(' SNB','').replace(' SAB','').replace(' ANB','').replace(' BSF',''))){bankName=b.name;break}}}
-  return{iban:iban?fmtIban(iban):'',bank:bankName,owner:owner.trim(),account:acct,valid:iban?ibanValid(iban):false};
-}
 function BankMark({iban,bank,size=56}){
   const b=bankFromIban(iban||'')||Object.values(BANKS).find(x=>bank&&bank.includes(x.short.split(' ')[0]));
   const color=b?b.color:'#123a7d';
   return <div className="bank-mark" style={{background:`linear-gradient(135deg,${color},${color}cc)`,width:size,height:size}}>
     <span>{b?b.mark:<Landmark size={22}/>}</span></div>;
 }
-async function pdfText(file){
+async function loadPdfJs(){
   if(!window.pdfjsLib){await new Promise((res,rej)=>{const s=document.createElement('script');
     s.src='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js';s.onload=res;s.onerror=rej;document.head.appendChild(s)});
     window.pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js'}
-  const buf=await file.arrayBuffer();
-  const pdf=await window.pdfjsLib.getDocument({data:buf}).promise;
+  return window.pdfjsLib;
+}
+async function pdfExtract(file){
+  const pdfjs=await loadPdfJs();
+  const pdf=await pdfjs.getDocument({data:await file.arrayBuffer()}).promise;
   let text='';
   for(let i=1;i<=Math.min(pdf.numPages,4);i++){const page=await pdf.getPage(i);
-    const tc=await page.getTextContent();text+=tc.items.map(x=>x.str).join(' ')+'\n'}
-  return text;
+    const tc=await page.getTextContent();
+    // حافظ على فواصل الأسطر تقريبًا من إحداثيات العناصر
+    let lastY=null,line='';
+    for(const item of tc.items){const y=Math.round(item.transform?.[5]||0);
+      if(lastY!==null&&Math.abs(y-lastY)>3){text+=line+'\n';line=''}
+      line+=(line?' ':'')+item.str;lastY=y}
+    text+=line+'\n'}
+  text=text.trim();
+  if(text.replace(/\s/g,'').length>=40)return{text,confidence:100,source:'نص PDF'};
+  // PDF مصوّر بلا نص: ارسم الصفحات واقرأها OCR
+  let ocrText='',conf=0,pages=0;
+  for(let i=1;i<=Math.min(pdf.numPages,2);i++){
+    const page=await pdf.getPage(i);
+    const viewport=page.getViewport({scale:2.2});
+    const canvas=document.createElement('canvas');
+    canvas.width=viewport.width;canvas.height=viewport.height;
+    await page.render({canvasContext:canvas.getContext('2d'),viewport}).promise;
+    const r=await ocrCanvas(canvas);
+    ocrText+=r.text+'\n';conf+=r.confidence||0;pages++;
+  }
+  return{text:ocrText.trim(),confidence:pages?Math.round(conf/pages):0,source:'OCR لصفحات PDF'};
 }
+const pdfText=async file=>(await pdfExtract(file)).text;
 
 function compress(file,max=1200){return new Promise((res,rej)=>{const img=new Image();const url=URL.createObjectURL(file);img.onload=()=>{const s=Math.min(1,max/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=img.width*s;c.height=img.height*s;c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);res(c.toDataURL('image/jpeg',.82))};img.onerror=rej;img.src=url})}
 
-async function ocr(dataUrl){
-  if(!window.Tesseract){await new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';s.onload=res;s.onerror=rej;document.head.appendChild(s)})}
-  const{data}=await window.Tesseract.recognize(dataUrl,'ara+eng');
-  const t=data.text||'';
-  const dates=[...t.matchAll(/(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})|(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})/g)].map(m=>{
-    let y,mo,d;if(m[1]){y=m[1];mo=m[2];d=m[3]}else{d=m[4];mo=m[5];y=m[6]}
-    return `${y}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`}).filter(d=>{const y=+d.slice(0,4);return y>2015&&y<2045});
-  const nums=[...t.replace(/[^0-9A-Za-z]/g,' ').matchAll(/\b\d{9,16}\b/g)].map(m=>m[0]);
-  const iban=(t.replace(/\s/g,'').match(/SA\d{22}/i)||[])[0]||'';
-  return{expiry:dates.sort().pop()||'',number:nums[0]||'',iban,text:t,bankInfo:extractBank(t)};
+/* تجهيز الصورة للقراءة: تكبير، رمادي، تمديد تباين، حدّة */
+function enhanceCanvas(source,{threshold=false}={}){
+  const sw=source.width,sh=source.height;
+  const scale=Math.min(2.6,Math.max(1,1900/Math.max(sw,1)));
+  const c=document.createElement('canvas');
+  c.width=Math.round(sw*scale);c.height=Math.round(sh*scale);
+  const ctx=c.getContext('2d',{willReadFrequently:true});
+  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
+  ctx.drawImage(source,0,0,c.width,c.height);
+  const img=ctx.getImageData(0,0,c.width,c.height),d=img.data;
+  const gray=new Float32Array(c.width*c.height);
+  let lo=255,hi=0;
+  for(let i=0,p=0;i<d.length;i+=4,p++){
+    const g=.299*d[i]+.587*d[i+1]+.114*d[i+2];gray[p]=g;
+    if(g<lo)lo=g;if(g>hi)hi=g;
+  }
+  const range=Math.max(40,hi-lo);
+  const W=c.width,H=c.height;
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    const p=y*W+x;
+    let v=(gray[p]-lo)*255/range;                    // تمديد التباين
+    const blur=((gray[p-1]??gray[p])+(gray[p+1]??gray[p])+
+      (gray[p-W]??gray[p])+(gray[p+W]??gray[p]))/4;
+    v=v+(v-(blur-lo)*255/range)*.65;                  // حدّة خفيفة
+    v=threshold?(v>165?255:0):Math.max(0,Math.min(255,v));
+    const i=p*4;d[i]=d[i+1]=d[i+2]=v;d[i+3]=255;
+  }
+  ctx.putImageData(img,0,0);
+  return c;
 }
+async function loadTesseract(){
+  if(!window.Tesseract)await new Promise((res,rej)=>{const s=document.createElement('script');
+    s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+    s.onload=res;s.onerror=rej;document.head.appendChild(s)});
+  return window.Tesseract;
+}
+const ocrScore=r=>{
+  const doc=extractDocument(r.text),bank=extractBank(r.text);
+  return (r.confidence||0)
+    +(bank.valid?45:bank.iban?12:0)
+    +(doc.number&&doc.numberKind!=='رقم'?25:doc.number?8:0)
+    +(doc.expiryLabeled?20:doc.expiry?8:0)
+    +(doc.owner?10:0)+(doc.type?8:0);
+};
+async function ocrCanvas(sourceCanvas){
+  const T=await loadTesseract();
+  const variants=[
+    {canvas:enhanceCanvas(sourceCanvas),psm:'6'},
+    {canvas:enhanceCanvas(sourceCanvas),psm:'11'},
+    {canvas:enhanceCanvas(sourceCanvas,{threshold:true}),psm:'6'},
+  ];
+  let worker=null,best=null;
+  try{
+    worker=await T.createWorker('ara+eng');
+    for(const v of variants){
+      await worker.setParameters({tessedit_pageseg_mode:v.psm,preserve_interword_spaces:'1'});
+      const{data}=await worker.recognize(v.canvas);
+      const r={text:(data.text||'').trim(),confidence:Math.round(data.confidence||0)};
+      r.score=ocrScore(r);
+      if(!best||r.score>best.score)best=r;
+      // نتيجة قوية بما يكفي: لا نطيل الانتظار بمحاولات إضافية
+      if(best.confidence>=82&&best.score>=130)break;
+    }
+  }catch{
+    const{data}=await T.recognize(variants[0].canvas,'ara+eng');
+    best={text:(data.text||'').trim(),confidence:Math.round(data.confidence||0)};
+  }finally{try{await worker?.terminate()}catch{}}
+  return best||{text:'',confidence:0};
+}
+async function ocrFile(file){
+  const bmp=await createImageBitmap(file).catch(()=>null);
+  let canvas;
+  if(bmp){canvas=document.createElement('canvas');canvas.width=bmp.width;canvas.height=bmp.height;
+    canvas.getContext('2d').drawImage(bmp,0,0)}
+  else{const url=URL.createObjectURL(file);
+    const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url});
+    canvas=document.createElement('canvas');canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;
+    canvas.getContext('2d').drawImage(img,0,0);URL.revokeObjectURL(url)}
+  const r=await ocrCanvas(canvas);
+  return{...r,source:'OCR عربي/إنجليزي'};
+}
+function extractionResult(text,confidence,source){
+  const doc=extractDocument(text,confidence);
+  const bankInfo=extractBank(text,confidence);
+  return{text,confidence,source,doc,bankInfo,
+    type:doc.type,number:doc.number,owner:doc.owner,expiry:doc.expiry,iban:bankInfo.iban};
+}
+async function extractFromFile(file){
+  if(file.type.startsWith('image/')){const r=await ocrFile(file);return extractionResult(r.text,r.confidence,r.source)}
+  if(file.type==='application/pdf'||/\.pdf$/i.test(file.name)){
+    const r=await pdfExtract(file);return extractionResult(r.text,r.confidence,r.source)}
+  throw new Error('ارفع صورة أو ملف PDF');
+}
+const confidenceLabel=(level,ocrConf)=>`ثقة الاستخراج: ${level}${ocrConf!=null&&ocrConf<100?` · وضوح القراءة ${ocrConf}%`:''}`;
 
 export default function App(){
   const[tab,setTab]=useState('home');
@@ -256,7 +225,7 @@ export default function App(){
   const todayShift=data.shifts.find(s=>s.date===todayStr());
 
   const tabs=[['home','الرئيسية',Home],['docs','الوثائق',FileText],['accounts','الحسابات',Landmark],['places','الأماكن',MapPin],['tasks','المهام',CheckSquare],['shifts','المناوبات',CalendarDays],['social','حساباتي',AtSign],
-    ['profile','بطاقة التعريف',IdCard],['cv','سيرتي الذاتية',GraduationCap],['trips','محفظة السفر',Plane],['family','ألبوم العائلة',Users],['cars','سجل السيارات',Car],['goals','أهداف ومتابعة',Target],['vault','خزنة الملفات',Archive],['sync','المزامنة والنسخ',RefreshCw]];
+    ['profile','بطاقة التعريف',IdCard],['cv','سيرتي الذاتية',GraduationCap],['trips','محفظة السفر',Plane],['family','ألبوم العائلة',Users],['cars','سجل السيارات',Car],['goals','أهداف ومتابعة',Target],['vault','خزنة الملفات',Archive],['sync','نقل البيانات لجهاز ثاني',RefreshCw]];
   const mobileTabs=[['home','الرئيسية',Home],['docs','الوثائق',FileText],['accounts','الحسابات',Landmark],['tasks','المهام',CheckSquare],['more','المزيد',LayoutGrid]];
 
   return <div className="app">
@@ -264,7 +233,7 @@ export default function App(){
     <aside className="sidebar">
       <div className="brand"><img src="./icon-192.png" alt=""/><div><b>يومي</b><span>لوحة سجاد الشخصية</span></div></div>
       {tabs.map(([id,label,Icon])=><button key={id} className={tab===id?'nav on':'nav'} onClick={()=>setTab(id)}><Icon size={20}/>{label}</button>)}
-      <div className="side-note">{syncStatus||'بياناتك على هذا الجهاز. فعّل النقل أو المزامنة من قسم «المزامنة والنسخ» لتظهر في كل أجهزتك.'}</div>
+      <div className="side-note">{syncStatus||'بياناتك على هذا الجهاز. انقلها من قسم «نقل البيانات لجهاز ثاني» لتظهر في كل أجهزتك.'}</div>
     </aside>
 
     <main key={tab} className="screen">
@@ -323,7 +292,7 @@ export default function App(){
             <button onClick={()=>setTab('profile')}><IdCard/> بطاقة تعريفي</button>
             <button onClick={()=>setSheet({kind:'trip'})}><Plane/> رحلة جديدة</button>
             <button onClick={()=>setTab('vault')}><Archive/> خزنة الملفات</button>
-            <button onClick={()=>setTab('sync')}><RefreshCw/> المزامنة والنسخ</button>
+            <button onClick={()=>setTab('sync')}><RefreshCw/> انقل بياناتي لجهاز ثاني</button>
           </div>
         </section>
       </>}
@@ -509,33 +478,46 @@ function PlaceForm({f,set,setF,notify}){
   const[input,setInput]=useState('');
   const[busy,setBusy]=useState(false);
   const[results,setResults]=useState([]);
-  const[done,setDone]=useState(false);
-  const apply=p=>{setF(s=>({...s,name:p.name,country:p.country,city:p.city,area:p.area||'',
-    category:p.category||'أخرى',maps:p.maps||s.maps||'',lat:p.lat,lon:p.lon}));setDone(true);setResults([])};
+  const[message,setMessage]=useState(null); // {ok,text}
+  const apply=p=>{
+    setF(s=>({...s,name:p.name,country:p.country||'',city:p.city||'',area:p.area||'',
+      category:p.category||'أخرى',maps:p.maps||s.maps||'',lat:p.lat,lon:p.lon}));
+    setResults([]);
+    setMessage({ok:true,text:`لقيته: ${p.name} — ${[p.area,p.city,p.country].filter(Boolean).join('، ')} · ${p.category||'أخرى'}${p.confidence?` · ثقة ${p.confidence}`:''}. راجع وعدّل أي شي قبل الحفظ.`});
+  };
   const resolve=async()=>{
     if(!input.trim())return notify('الصق رابط المكان أو اكتب اسمه');
-    setBusy(true);setResults([]);
+    setBusy(true);setResults([]);setMessage(null);
     try{const r=await resolvePlaceInput(input);
-      if(r.results){if(r.results.length===1)apply(r.results[0]);else setResults(r.results)}
+      if(r.needsName){
+        // الرابط يبقى محفوظًا، والاسم وحده المطلوب — لا نعبّي كود الرابط كاسم أبدًا
+        setF(s=>({...s,maps:r.maps,name:''}));
+        setMessage({ok:false,text:r.message});
+        setTimeout(()=>document.getElementById('place-name')?.focus(),60);
+      }
+      else if(r.results){if(r.results.length===1)apply(r.results[0]);else setResults(r.results)}
       else apply(r.place);
-    }catch(e){notify(e.message||'تعذر قراءة الرابط، اكتب اسم المكان')}
+    }catch(e){setMessage({ok:false,text:e.message||'تعذر قراءة الرابط. اكتب اسم المكان بس.'})}
     setBusy(false);
   };
   const F=({k,label,...p})=><label className="field"><span>{label}</span><input value={f[k]||''} onChange={e=>set(k,e.target.value)} {...p}/></label>;
   return <>
     <div className="place-paste">
       <b><MapPin size={18}/> الصق رابط المكان بس</b>
-      <p>رابط خرائط Google أو Apple أو إنستغرام أو TripAdvisor، أو اكتب اسم المكان. أنا أعبّي الدولة والمدينة والتصنيف.</p>
+      <p>رابط خرائط Google أو Apple أو إنستغرام أو TripAdvisor، حتى لو كان مختصرًا، أو اكتب اسم المكان. أنا أعبّي الاسم والدولة والمدينة والحي والتصنيف.</p>
       <textarea dir="auto" rows={2} value={input} onChange={e=>setInput(e.target.value)}
         placeholder="https://maps.app.goo.gl/…  أو  مطعم … الأحساء"/>
-      <button className="btn big" onClick={resolve} disabled={busy}>{busy?'أقرأ الرابط…':'عبّي البيانات تلقائيًا'}</button>
+      <button className="btn big" onClick={resolve} disabled={busy}>{busy?'أتتبع الرابط وأقرأ المكان…':'عبّي البيانات تلقائيًا'}</button>
     </div>
     {results.length>0&&<div className="place-results"><b>اختر المكان الصحيح:</b>
       {results.map((r,i)=><button key={i} className="place-result" onClick={()=>apply(r)}>
-        <MapPin size={17}/><span><b>{r.name}</b><small>{r.category} · {r.city}، {r.country}</small></span></button>)}
+        <MapPin size={17}/><span><b>{r.name}</b><small>{r.category} · {[r.area,r.city,r.country].filter(Boolean).join('، ')}</small></span></button>)}
     </div>}
-    {done&&<p className="place-done">عبّيت البيانات، راجعها وعدّل أي شي قبل الحفظ.</p>}
-    <F k="name" label="اسم المكان"/><F k="country" label="الدولة"/><F k="city" label="المدينة"/><F k="area" label="الحي / المنطقة"/>
+    {message&&<p className={message.ok?'place-done':'place-warn'}>{message.text}</p>}
+    <label className="field"><span>اسم المكان</span>
+      <input id="place-name" value={f.name||''} onChange={e=>set('name',e.target.value)}
+        placeholder="يُعبأ تلقائيًا من الرابط"/></label>
+    <F k="country" label="الدولة"/><F k="city" label="المدينة"/><F k="area" label="الحي / المنطقة"/>
     <label className="field"><span>التصنيف</span><select value={f.category} onChange={e=>set('category',e.target.value)}>{cats.map(c=><option key={c}>{c}</option>)}</select></label>
     <F k="notes" label="ملاحظات"/><F k="maps" label="الرابط" dir="ltr"/>
   </>;
@@ -544,37 +526,36 @@ function PlaceForm({f,set,setF,notify}){
 function Sheet({sheet,close,upd,notify}){
   const[f,setF]=useState({type:docTypes[0],category:cats[0],date:todayStr(),emoji:'',kind:sheet.presetKind||'certificate',vaultCat:'شهادات',progress:0,files:[],...(sheet.item||{})});
   const[busy,setBusy]=useState('');
+  const[extractInfo,setExtractInfo]=useState(null);
   const set=(k,v)=>setF(s=>({...s,[k]:v}));
   const titles={doc:'وثيقة جديدة',account:'حساب بنكي جديد',place:'مكان مفضل',task:'مهمة جديدة',routine:'خطوة روتين',shift:'مناوبة جديدة',countdown:sheet.item?'تعديل المناسبة':'مناسبة جديدة',trip:sheet.item?'تعديل الرحلة':'رحلة جديدة',car:sheet.item?'تعديل السيارة':'سيارة جديدة',goal:sheet.item?'تعديل الهدف':'هدف جديد',vault:'ملف جديد للخزنة',cvEntry:sheet.item?'تعديل إدخال CV':'إدخال جديد في CV',cvCert:'إضافة شهادة / مؤتمر للـCV'};
 
-  const guessDocType=t=>/تأمين|insurance/i.test(t)?'تأمين سيارة':/استمارة|registration/i.test(t)?'استمارة سيارة':
-    /كرت العائلة|family/i.test(t)?'كرت عائلة':/جواز|passport/i.test(t)?'جواز سفر':/رخصة|driving/i.test(t)?'رخصة قيادة':
-    /هوية|national id|identity/i.test(t)?'هوية':null;
   const onDocFile=async file=>{
-    if(!file)return;setBusy('أقرأ الملف…');
+    if(!file)return;setBusy('أقرأ الوثيقة…');setExtractInfo(null);
     try{
-      let img='',r;
-      if(file.type.startsWith('image/')){img=await compress(file);set('img',img);r=await ocr(img)}
-      else if(file.type==='application/pdf'||/\.pdf$/i.test(file.name)){const text=await pdfText(file);r={text,...extractBank(text),
-        expiry:(text.match(/(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})/)||[]).slice(1).join('-'),
-        number:(text.replace(/[^0-9]/g,' ').match(/\b\d{9,16}\b/)||[])[0]||''}}
-      else{notify('ارفع صورة أو ملف PDF');setBusy('');return}
-      const gt=guessDocType(r.text||'');
-      setF(s=>({...s,img:img||s.img,type:gt||s.type,number:s.number||r.number||'',
-        expiry:s.expiry||r.expiry||'',owner:s.owner||r.bankInfo?.owner||''}));
-      notify(r.number||r.expiry?'قرأت البيانات ورتبتها، راجعها وأكد':'ما قدرت أقرأ بيانات واضحة، عبّها يدويًا');
+      const img=file.type.startsWith('image/')?await compress(file):'';
+      const r=await extractFromFile(file),d=r.doc;
+      setF(s=>({...s,img:img||s.img,type:d.type||s.type,
+        number:d.number||s.number||'',expiry:d.expiry||s.expiry||'',owner:d.owner||s.owner||''}));
+      setExtractInfo({level:d.confidence,ocr:r.confidence,
+        text:[d.type&&`النوع: ${d.type}`,d.number&&`الرقم (${d.numberKind})`,
+          d.expiry&&`الانتهاء${d.expiryLabeled?' مصرّح به':''}${d.expiryHijri?' (كان هجريًا وحولته)':''}`,
+          d.owner&&'الاسم'].filter(Boolean).join(' · ')});
+      notify(d.number||d.expiry?'قرأت البيانات ورتبتها، راجعها وأكد':'ما قدرت أقرأ بيانات واضحة، عبّها يدويًا');
     }catch{notify('تعذرت القراءة التلقائية، عبّ البيانات يدويًا')}
     setBusy('');
   };
   const onBankFile=async file=>{
-    if(!file)return;setBusy('أقرأ الحساب…');
+    if(!file)return;setBusy('أقرأ الحساب…');setExtractInfo(null);
     try{
-      let info;
-      if(file.type.startsWith('image/')){const img=await compress(file);const r=await ocr(img);info=r.bankInfo;set('img',img)}
-      else if(file.type==='application/pdf'||/\.pdf$/i.test(file.name)){info=extractBank(await pdfText(file))}
-      else{notify('ارفع صورة أو ملف PDF');setBusy('');return}
-      setF(s=>({...s,bank:info.bank||s.bank,owner:info.owner||s.owner,iban:info.iban||s.iban,account:info.account||s.account}));
-      notify(info.iban?(info.valid?'تعرفت على البنك والآيبان راجع وأكد':'وجدت آيبانًا لكن تحققه غير مكتمل، راجعه'):'ما لقيت آيبانًا واضحًا، الصقه يدويًا');
+      const img=file.type.startsWith('image/')?await compress(file):'';
+      const r=await extractFromFile(file),info=r.bankInfo;
+      setF(s=>({...s,img:img||s.img,bank:info.bank||s.bank,owner:info.owner||s.owner,
+        iban:info.iban||s.iban,account:info.account||s.account}));
+      setExtractInfo({level:info.confidence,ocr:r.confidence,
+        text:[info.bank&&`البنك: ${info.bank}`,info.valid&&'الآيبان متحقق حسابيًا',
+          info.repaired&&'أصلحت خطأ قراءة في الآيبان وتحققت منه',info.owner&&'اسم صاحب الحساب'].filter(Boolean).join(' · ')});
+      notify(info.iban?(info.valid?'تعرفت على البنك والآيبان، راجع وأكد':'وجدت آيبانًا لكن تحققه غير مكتمل، راجعه حرفًا حرفًا'):'ما لقيت آيبانًا واضحًا، الصقه يدويًا');
     }catch{notify('تعذرت القراءة، الصق الآيبان يدويًا')}
     setBusy('');
   };
@@ -586,34 +567,17 @@ function Sheet({sheet,close,upd,notify}){
 
   const readFileData=file=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(file)});
   const onGenericFile=async(file,cb)=>{
-    if(!file)return;setBusy('أقرأ الملف…');
+    if(!file)return;setBusy('أقرأ الملف…');setExtractInfo(null);
     try{
-      let img='',data='',text='';
-      if(file.type.startsWith('image/')){img=await compress(file);const r=await ocr(img);text=r.text||'';cb({img,text,r})}
-      else if(file.type==='application/pdf'||/\.pdf$/i.test(file.name)){
-        text=await pdfText(file).catch(()=>'');
-        if(file.size<2500000)data=await readFileData(file);
-        cb({img:'',data,text,r:null});
-      }else{notify('ارفع صورة أو ملف PDF');}
-    }catch{notify('تعذرت قراءة الملف، عبّ البيانات يدويًا')}
+      let img='',data='';
+      if(file.type.startsWith('image/'))img=await compress(file);
+      else if((file.type==='application/pdf'||/\.pdf$/i.test(file.name))&&file.size<2500000)
+        data=await readFileData(file);
+      const r=await extractFromFile(file);
+      setExtractInfo({level:r.doc.confidence,ocr:r.confidence,text:guessTitle(r.text)?'قرأت عنوان الملف وتاريخه':'قراءة ضعيفة، راجع العنوان يدويًا'});
+      cb({img,data,text:r.text,r});
+    }catch(e){notify(e.message==='ارفع صورة أو ملف PDF'?e.message:'تعذرت قراءة الملف، عبّ البيانات يدويًا')}
     setBusy('');
-  };
-  const guessTitle=text=>{
-    const lines=(text||'').split(/\n+/).map(x=>x.trim()).filter(x=>x.length>8&&x.length<110);
-    const key=lines.find(l=>/certificate|شهادة|conference|مؤتمر|course|دورة|workshop|ورشة|symposium|ملتقى|diploma|fellowship|زمالة/i.test(l));
-    return key||lines.sort((a,b)=>b.length-a.length)[0]||'';
-  };
-  const guessOrg=text=>{
-    const lines=(text||'').split(/\n+/).map(x=>x.trim()).filter(Boolean);
-    const key=lines.find(l=>/university|جامعة|hospital|مستشفى|commission|هيئة|ministry|وزارة|society|جمعية|academy|أكاديمية|institute|معهد|center|مركز/i.test(l)&&l.length<110);
-    return key||'';
-  };
-  const guessDate=text=>{
-    const m=(text||'').match(/(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})|(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})/);
-    if(!m)return'';
-    let y,mo,d;if(m[1]){y=m[1];mo=m[2];d=m[3]}else{d=m[4];mo=m[5];y=m[6]}
-    if(+y<1990||+y>2045)return'';
-    return `${y}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
   };
   const onCertFile=file=>onGenericFile(file,({img,data,text})=>{
     const isConf=/conference|مؤتمر|symposium|ملتقى|congress/i.test(text);
@@ -682,6 +646,7 @@ function Sheet({sheet,close,upd,notify}){
   return <div className="overlay" onClick={close}><div className="sheet" onClick={e=>e.stopPropagation()}>
     <div className="grab"/><div className="sheet-head"><h2>{titles[sheet.kind]}</h2><button className="icon" onClick={close}><X/></button></div>
 
+    {extractInfo&&<p className={'extract-info '+(extractInfo.level==='عالية'?'ok':extractInfo.level==='متوسطة'?'mid':'low')}><b>{confidenceLabel(extractInfo.level,extractInfo.ocr)}</b>{extractInfo.text&&<span>{extractInfo.text}</span>}<span>راجع كل خانة قبل الحفظ، وما لم أتأكد منه تركته فارغًا.</span></p>}
     {sheet.kind==='doc'&&<>
       <label className="upload"><ImagePlus size={26}/><b>{busy||'ارفع صورة أو ملف الوثيقة'}</b><span>سأحاول قراءة الرقم وتاريخ الانتهاء تلقائيًا</span>
         <input type="file" accept="image/*,.pdf" hidden onChange={e=>onDocFile(e.target.files[0])}/></label>
@@ -723,7 +688,7 @@ function Sheet({sheet,close,upd,notify}){
     {sheet.kind==='car'&&<>
       <label className="upload"><ImagePlus size={24}/><b>{busy||'صورة السيارة أو الاستمارة (اختياري)'}</b><span>سأحاول قراءة الرقم وتاريخ الانتهاء</span>
         <input type="file" accept="image/*,.pdf" hidden onChange={e=>onGenericFile(e.target.files[0],({img,text,r})=>{
-          setF(s=>({...s,img:img||s.img,plate:s.plate||r?.number||'',registrationExpiry:s.registrationExpiry||r?.expiry||''}));
+          setF(s=>({...s,img:img||s.img,plate:s.plate||(r?.doc?.numberKind==='لوحة'?r.doc.number:'')||'',registrationExpiry:s.registrationExpiry||r?.doc?.expiry||''}));
           notify('راجع البيانات وأكد')})}/></label>
       {f.img&&<img className="preview" src={f.img} alt=""/>}
       <F k="name" label="السيارة" placeholder="مثال: لاندكروزر 2022"/><F k="plate" label="رقم اللوحة"/>

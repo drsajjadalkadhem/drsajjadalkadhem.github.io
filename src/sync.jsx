@@ -190,6 +190,7 @@ export function SyncSection({data,meta,applyMerged,notify,copy,syncStatus}){
   const[password,setPassword]=useState('');
   const[session,setSession]=useState(loadSession);
   const[lastSync,setLastSync]=useState(()=>+localStorage.getItem('yawmi-last-sync')||0);
+  const[mode,setMode]=useState(null); // 'export' | 'import'
 
   const payload=()=>({data,meta,exportedAt:Date.now()});
   const requirePass=()=>{if(pass.length<4){notify('اختر كلمة مرور 4 أحرف فأكثر، وستحتاجها نفسها عند الاستيراد');return false}return true};
@@ -282,57 +283,88 @@ export function SyncSection({data,meta,applyMerged,notify,copy,syncStatus}){
   };
   const signOut=()=>{localStorage.removeItem(SESSION_KEY);setSession(null);notify('سجّلت الخروج من هذا الجهاز، وبياناتك المحلية باقية')};
 
+  const step=(n,text)=><li><span className="sync-step-num">{n}</span><span>{text}</span></li>;
+
   return <section>
-    <div className="sec-head"><h1>المزامنة والنسخ الاحتياطي</h1></div>
+    <div className="sec-head"><h1>انقل بياناتي لجهاز ثاني</h1></div>
     <div className="card sync-hero">
-      <div className="avatar"><CloudSun/></div>
-      <div className="grow"><b>بياناتك لك وحدك، وتتنقل بين أجهزتك</b>
-        <span>هذا الجهاز فيه الآن {countItems(data)} عنصرًا. النقل الفوري بالأسفل يوصّل بيانات جوالك لكمبيوترك اليوم،
-        والسحابة الاختيارية بعدها تزامن تلقائيًا كل ما فتحت التطبيق أو عدّلت شيئًا.</span>
-        {(syncStatus||lastSync>0)&&<span className="badge green">{syncStatus||`آخر مزامنة سحابية: ${fmtWhen(lastSync)}`}</span>}
+      <div className="avatar"><RefreshCw/></div>
+      <div className="grow"><b>من جوالك لكمبيوترك، أو العكس</b>
+        <span>هذا الجهاز فيه الآن {countItems(data)} عنصرًا. اختر وش تبي تسوي، وأمشي معك خطوة خطوة.
+        بياناتك مشفرة بكلمة سر تختارها، ولك وحدك.</span>
+        {(syncStatus||lastSync>0)&&<span className="badge green">{syncStatus||`آخر مزامنة تلقائية: ${fmtWhen(lastSync)}`}</span>}
       </div>
     </div>
 
-    <div className="card">
-      <h2><Download size={19}/> ١) نقل فوري من هذا الجهاز</h2>
-      <p className="social-note">اختر كلمة مرور للنسخة، ثم صدّرها ملفًا أو كودًا. النسخة مشفرة بالكامل، ولا أحد يقدر يفتحها بدون كلمة مرورك — احفظها، فبدونها لا استرجاع.</p>
-      <label className="field"><span>كلمة مرور النسخة</span>
-        <input type="password" dir="ltr" value={pass} onChange={e=>setPass(e.target.value)} placeholder="••••••••"/></label>
+    <div className="sync-choice">
+      <button className={'sync-big-btn'+(mode==='export'?' on':'')} onClick={()=>setMode('export')}>
+        <Download size={30}/><b>أرسل من هذا الجهاز</b>
+        <span>عندي بيانات هنا وأبي أوصلها لجهازي الثاني</span>
+      </button>
+      <button className={'sync-big-btn'+(mode==='import'?' on':'')} onClick={()=>setMode('import')}>
+        <Upload size={30}/><b>أستقبل على هذا الجهاز</b>
+        <span>أرسلت نسخة من جهازي الثاني وأبي أنزلها هنا</span>
+      </button>
+    </div>
+
+    {mode==='export'&&<div className="card sync-wizard">
+      <h2>الإرسال من هذا الجهاز</h2>
+      <ol className="sync-wizard-steps">
+        {step(1,'اختر كلمة سر للنسخة واحفظها. بتحتاجها نفسها في الجهاز الثاني، وبدونها ما تنفتح النسخة.')}
+        {step(2,'اضغط «أرسل ملف النسخة» وشاركه لنفسك: AirDrop أو واتساب أو إيميل. أو انسخ كود النقل.')}
+        {step(3,'افتح التطبيق في جهازك الثاني، واختر «أستقبل على هذا الجهاز»، وأدخل كلمة السر نفسها.')}
+      </ol>
+      <label className="field"><span>١) كلمة سر النسخة</span>
+        <input type="password" dir="ltr" value={pass} onChange={e=>setPass(e.target.value)}
+          placeholder="اختر كلمة سر" autoComplete="new-password"/></label>
       <div className="pc-actions">
-        <button className="btn" disabled={!!busy} onClick={exportFile}><Download size={17}/> تصدير ملف مشفر</button>
-        <button className="btn" disabled={!!busy} onClick={exportCode}><Copy size={17}/> إنشاء كود نقل</button>
+        <button className="btn sync-action" disabled={!!busy} onClick={exportFile}>
+          <Download size={18}/> ٢) أرسل ملف النسخة</button>
+        <button className="btn sync-action alt" disabled={!!busy} onClick={exportCode}>
+          <Copy size={18}/> أو أنشئ كود نقل للنسخ</button>
       </div>
+      {busy&&<p className="social-note">{busy}</p>}
       {codeOut&&<>
-        <label className="field"><span>كود النقل ({codeOut.length} حرفًا) — الصقه في الجهاز الثاني</span>
+        <label className="field"><span>كود النقل — انسخه كاملًا والصقه في الجهاز الثاني</span>
           <textarea className="cv-summary" dir="ltr" rows={4} readOnly value={codeOut}/></label>
         <div className="pc-actions">
           <button className="btn small" onClick={()=>copy(codeOut)}><Copy size={15}/> نسخ الكود</button>
-          <button className="btn small" onClick={()=>navigator.share?navigator.share({text:codeOut}):copy(codeOut)}><Share2 size={15}/> مشاركة</button>
+          <button className="btn small" onClick={()=>navigator.share?navigator.share({text:codeOut}):copy(codeOut)}><Share2 size={15}/> مشاركة الكود</button>
         </div>
         {codeOut.length<=1400
-          ?<div className="qr-box"><div ref={qrRef} className="sync-qr"/><span>أو امسح الرمز بكاميرا الجهاز الثاني ثم الصق النص في خانة الاستيراد</span></div>
-          :<p className="social-note">بياناتك أكبر من أن تدخل رمز QR واحدًا (الصور والملفات)، فاستخدم الملف أو الكود.</p>}
+          ?<div className="qr-box"><div ref={qrRef} className="sync-qr"/><span>أو امسح الرمز بكاميرا الجهاز الثاني ثم الصق النص في خانة الاستقبال</span></div>
+          :<p className="social-note">بياناتك فيها صور وملفات، فهي أكبر من رمز QR واحد. استخدم ملف النسخة أو الكود.</p>}
       </>}
-    </div>
+    </div>}
 
-    <div className="card">
-      <h2><Upload size={19}/> ٢) استيراد في هذا الجهاز</h2>
-      <p className="social-note">الاستيراد يدمج ولا يمسح: كل عنصر يُقارن بتاريخ تعديله والأحدث يفوز، فلا تخسر شيئًا أضفته هنا.</p>
-      <label className="field"><span>كلمة مرور النسخة</span>
-        <input type="password" dir="ltr" value={importPass} onChange={e=>setImportPass(e.target.value)} placeholder="••••••••"/></label>
-      <label className="btn file-btn"><Upload size={17}/> اختيار ملف النسخة
-        <input type="file" accept=".json,application/json" hidden
-          onChange={e=>{importFile(e.target.files[0]);e.target.value=''}}/></label>
-      <label className="field"><span>أو الصق كود النقل</span>
+    {mode==='import'&&<div className="card sync-wizard">
+      <h2>الاستقبال على هذا الجهاز</h2>
+      <ol className="sync-wizard-steps">
+        {step(1,'أدخل كلمة سر النسخة نفسها اللي اخترتها في الجهاز الأول.')}
+        {step(2,'اختر ملف النسخة اللي وصلّك، أو الصق كود النقل.')}
+        {step(3,'خلاص. بيانات الجهازين بتندمج، وما ينمسح شي عندك هنا: الأحدث يفوز.')}
+      </ol>
+      <label className="field"><span>١) كلمة سر النسخة</span>
+        <input type="password" dir="ltr" value={importPass} onChange={e=>setImportPass(e.target.value)}
+          placeholder="كلمة السر نفسها" autoComplete="current-password"/></label>
+      <div className="field"><span>٢) ملف النسخة أو الكود</span>
+        <label className="btn sync-action file-btn"><Upload size={18}/> اختر ملف النسخة
+          <input type="file" accept=".json,application/json" hidden
+            onChange={e=>{importFile(e.target.files[0]);e.target.value=''}}/></label>
+      </div>
+      <label className="field"><span>أو الصق كود النقل هنا</span>
         <textarea className="cv-summary" dir="ltr" rows={4} value={codeIn}
           onChange={e=>setCodeIn(e.target.value)} placeholder="الصق الكود هنا"/></label>
-      <button className="btn" disabled={!!busy||!codeIn.trim()} onClick={importCode}><Check size={17}/> استيراد الكود ودمجه</button>
-    </div>
+      <button className="btn sync-action" disabled={!!busy||!codeIn.trim()} onClick={importCode}>
+        <Check size={18}/> استقبل الكود وادمجه</button>
+      {busy&&<p className="social-note">{busy}</p>}
+    </div>}
 
-    <div className="card">
-      <h2><CloudSun size={19}/> ٣) مزامنة سحابية تلقائية (اختيارية)</h2>
-      <p className="social-note">مشروع Supabase مجاني بحسابك أنت، وبياناتك في جدول واحد لا يراه إلا حسابك (RLS).
-      إعداد مرة واحدة لكل جهاز، وبعدها المزامنة تلقائية عند الفتح وبعد كل تعديل.</p>
+    <details className="card sync-advanced">
+      <summary>مزامنة تلقائية (متقدم) — اختياري، إعداد مرة واحدة</summary>
+      <p className="social-note">لو تبي بياناتك تنعكس تلقائيًا بين أجهزتك بدون إرسال ملفات كل مرة:
+      مشروع Supabase مجاني بحسابك أنت، وبياناتك في جدول واحد لا يراه إلا حسابك.
+      بعد الإعداد، المزامنة تلقائية عند فتح التطبيق وبعد كل تعديل.</p>
       <ol className="sync-steps">
         <li>ادخل <a href="https://supabase.com" target="_blank" rel="noreferrer">supabase.com</a> وأنشئ حسابًا ومشروعًا مجانيًا جديدًا.</li>
         <li>من المشروع: <b>SQL Editor</b> ← الصق الكود التالي وشغّله مرة واحدة:
@@ -364,6 +396,6 @@ export function SyncSection({data,meta,applyMerged,notify,copy,syncStatus}){
       {busy&&<p className="social-note">{busy}</p>}
       <p className="social-note"><Lock size={14}/> ملاحظة أمان: مفتاح anon وحده لا يفتح بياناتك؛ الوصول مربوط بتسجيل دخولك وبسياسة RLS على جدولك.
       الصور والملفات تُزامن ضمن البيانات نفسها، فكلما كبرت مكتبتك طالت المزامنة.</p>
-    </div>
+    </details>
   </section>;
 }
