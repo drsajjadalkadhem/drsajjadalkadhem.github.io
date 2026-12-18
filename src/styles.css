@@ -600,3 +600,5 @@ bdi{unicode-bidi:isolate}
 .meter>div.hot{background:linear-gradient(90deg,#c96a00,#ee4a5d)}
 .sec-lock .sync-hero{margin-bottom:6px}
 .sub bdi,.shift-tag bdi{white-space:nowrap}
+.alert-line{justify-content:flex-start!important;flex-wrap:wrap;gap:6px 12px!important}
+.alert-line .badge{align-self:center}
