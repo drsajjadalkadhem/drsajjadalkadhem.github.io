@@ -1,8 +1,9 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
-import {Home,FileText,Landmark,MapPin,CheckSquare,CalendarDays,Plus,Copy,Share2,Trash2,Check,Bell,Sunrise,CloudSun,ChevronRight,ChevronLeft,X,ImagePlus,ScanLine,ExternalLink,Mail,MessageCircle,Sparkles,AtSign,QrCode} from 'lucide-react';
+import {Home,FileText,Landmark,MapPin,CheckSquare,CalendarDays,Plus,Copy,Share2,Trash2,Check,Bell,Sunrise,CloudSun,ChevronRight,ChevronLeft,X,ImagePlus,ScanLine,ExternalLink,Mail,MessageCircle,Sparkles,AtSign,QrCode,LayoutGrid,Plane,Car,Target,Archive,GraduationCap,Users,IdCard} from 'lucide-react';
+import {ProfileCard,Trips,Family,Cars,Goals,Vault,CV,More,CV_KINDS,VAULT_CATS,CV_SEED} from './sections.jsx';
 
 const KEY='yawmi-v1';
-const empty={docs:[],accounts:[],places:[],tasks:[],routine:[],shifts:[],countdowns:[],scheduleImg:'',social:{ig1:'sajjady15',ig2:'sajjady15_picu',telegram:'',snapchat:'',whatsapp:'',x:'',tiktok:''}};
+const empty={docs:[],accounts:[],places:[],tasks:[],routine:[],shifts:[],countdowns:[],trips:[],cars:[],goals:[],vault:[],cv:null,scheduleImg:'',social:{ig1:'sajjady15',ig2:'sajjady15_picu',telegram:'',snapchat:'',whatsapp:'',x:'',tiktok:''}};
 const load=()=>{try{const d=JSON.parse(localStorage.getItem(KEY)||'{}');return{...empty,...d,social:{...empty.social,...(d.social||{})}}}catch{return empty}};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const todayStr=()=>new Date().toISOString().slice(0,10);
@@ -193,10 +194,12 @@ export default function App(){
 
   useEffect(()=>{try{localStorage.setItem(KEY,JSON.stringify(data))}catch{notify('مساحة التخزين ممتلئة، احذف صورًا كبيرة')}},[data]);
   useEffect(()=>{fetch('https://api.open-meteo.com/v1/forecast?latitude=25.43&longitude=49.59&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&timezone=Asia%2FRiyadh').then(r=>r.json()).then(setWeather).catch(()=>{})},[]);
-  const expiring=useMemo(()=>data.docs.filter(d=>{const n=daysLeft(d.expiry);return n!==null&&n<=30}).sort((a,b)=>daysLeft(a.expiry)-daysLeft(b.expiry)),[data.docs]);
+  const expiring=useMemo(()=>{const docs=data.docs.filter(d=>{const n=daysLeft(d.expiry);return n!==null&&n<=30}).map(d=>({id:d.id,label:`${d.type} — ${d.owner||''}`,days:daysLeft(d.expiry),date:d.expiry}));
+    const cars=(data.cars||[]).flatMap(c=>[['استمارة',c.registrationExpiry],['تأمين',c.insuranceExpiry]].filter(([,dt])=>{const n=daysLeft(dt);return n!==null&&n<=30}).map(([l,dt])=>({id:c.id+l,label:`${l} ${c.name}`,days:daysLeft(dt),date:dt})));
+    return[...docs,...cars].sort((a,b)=>a.days-b.days)},[data.docs,data.cars]);
   useEffect(()=>{if(expiring.length&&'Notification'in window&&Notification.permission==='granted'){
     const k='yawmi-notified-'+todayStr();if(!localStorage.getItem(k)){localStorage.setItem(k,'1');
-      new Notification('يومي — تنبيه انتهاء وثائق',{body:expiring.map(d=>`${d.type} (${d.owner||''}): ${daysLeft(d.expiry)} يوم`).join('\n')})}}},[expiring]);
+      new Notification('يومي — تنبيه انتهاء',{body:expiring.map(d=>`${d.label}: ${d.days} يوم`).join('\n')})}}},[expiring]);
 
   const notify=m=>{setToast(m);setTimeout(()=>setToast(''),2600)};
   const upd=(k,fn)=>setData(d=>({...d,[k]:fn(d[k])}));
@@ -210,7 +213,9 @@ export default function App(){
   const todayTasks=data.tasks.filter(t=>!t.date||t.date===todayStr());
   const todayShift=data.shifts.find(s=>s.date===todayStr());
 
-  const tabs=[['home','الرئيسية',Home],['docs','الوثائق',FileText],['accounts','الحسابات',Landmark],['places','الأماكن',MapPin],['tasks','المهام',CheckSquare],['shifts','المناوبات',CalendarDays],['social','حساباتي',AtSign]];
+  const tabs=[['home','الرئيسية',Home],['docs','الوثائق',FileText],['accounts','الحسابات',Landmark],['places','الأماكن',MapPin],['tasks','المهام',CheckSquare],['shifts','المناوبات',CalendarDays],['social','حساباتي',AtSign],
+    ['profile','بطاقة التعريف',IdCard],['cv','سيرتي الذاتية',GraduationCap],['trips','محفظة السفر',Plane],['family','ألبوم العائلة',Users],['cars','سجل السيارات',Car],['goals','أهداف ومتابعة',Target],['vault','خزنة الملفات',Archive]];
+  const mobileTabs=[['home','الرئيسية',Home],['docs','الوثائق',FileText],['accounts','الحسابات',Landmark],['tasks','المهام',CheckSquare],['more','المزيد',LayoutGrid]];
 
   return <div className="app">
     <div className="aurora"/>
@@ -236,7 +241,7 @@ export default function App(){
 
         {install&&<section className="card install"><Sparkles/><div><b>ثبّت «يومي» كتطبيق</b><p>آيفون: مشاركة ← إضافة إلى الشاشة الرئيسية. أندرويد: القائمة ← تثبيت التطبيق.</p></div><button className="ghost" onClick={()=>{localStorage.setItem('yawmi-install-dismissed','1');setInstall(false)}}>لاحقًا</button></section>}
 
-        {expiring.length>0&&<section className="card alert"><Bell/><div><b>وثائق تقترب من الانتهاء</b>{expiring.map(d=><p key={d.id}>{d.type} — {d.owner} · {daysLeft(d.expiry)<0?'منتهية':`باقي ${daysLeft(d.expiry)} يوم`} ({fmtDate(d.expiry)})</p>)}</div>
+        {expiring.length>0&&<section className="card alert"><Bell/><div><b>وثائق تقترب من الانتهاء</b>{expiring.map(d=><p key={d.id}>{d.label} · {d.days<0?'منتهية':`باقي ${d.days} يوم`} ({fmtDate(d.date)})</p>)}</div>
           {'Notification'in window&&Notification.permission!=='granted'&&<button className="btn small" onClick={async()=>{await Notification.requestPermission();notify('تم تفعيل التنبيهات')}}>فعّل التنبيهات</button>}</section>}
 
         <div className="grid2">
@@ -269,6 +274,10 @@ export default function App(){
             <button onClick={()=>setTab('accounts')}><Landmark/> نسخ آيبان</button>
             <button onClick={()=>setSheet({kind:'place'})}><MapPin/> مكان مفضل</button>
             <button onClick={()=>setSheet({kind:'shift'})}><CalendarDays/> إضافة مناوبة</button>
+            <button onClick={()=>setSheet({kind:'cvCert'})}><GraduationCap/> شهادة / مؤتمر للـCV</button>
+            <button onClick={()=>setTab('profile')}><IdCard/> بطاقة تعريفي</button>
+            <button onClick={()=>setSheet({kind:'trip'})}><Plane/> رحلة جديدة</button>
+            <button onClick={()=>setTab('vault')}><Archive/> خزنة الملفات</button>
           </div>
         </section>
       </>}
@@ -315,9 +324,17 @@ export default function App(){
       </>}
 
       {tab==='shifts'&&<Shifts data={data} upd={upd} setSheet={setSheet} notify={notify}/>}
+      {tab==='more'&&<More setTab={setTab}/>}
+      {tab==='profile'&&<ProfileCard data={data} copy={copy} wa={wa} notify={notify}/>}
+      {tab==='trips'&&<Trips data={data} upd={upd} setSheet={setSheet} copy={copy} wa={wa}/>}
+      {tab==='family'&&<Family data={data} upd={upd} setSheet={setSheet} copy={copy} wa={wa} shareText={shareText}/>}
+      {tab==='cars'&&<Cars data={data} upd={upd} setSheet={setSheet} wa={wa}/>}
+      {tab==='goals'&&<Goals data={data} upd={upd} setSheet={setSheet}/>}
+      {tab==='vault'&&<Vault data={data} upd={upd} setSheet={setSheet} copy={copy} wa={wa}/>}
+      {tab==='cv'&&<CV data={data} upd={upd} setSheet={setSheet} copy={copy} wa={wa} notify={notify}/>}
     </main>
 
-    <nav className="tabbar">{tabs.map(([id,label,Icon])=><button key={id} className={tab===id?'on':''} onClick={()=>setTab(id)}><Icon size={21}/><span>{label}</span></button>)}</nav>
+    <nav className="tabbar">{mobileTabs.map(([id,label,Icon])=><button key={id} className={tab===id||(id==='more'&&!mobileTabs.some(t=>t[0]===tab))?'on':''} onClick={()=>setTab(id)}><Icon size={21}/><span>{label}</span></button>)}</nav>
 
     {sheet&&<Sheet sheet={sheet} close={()=>setSheet(null)} upd={upd} notify={notify} setData={setData}/>}
     {toast&&<div className="toast">{toast}</div>}
@@ -478,10 +495,10 @@ function PlaceForm({f,set,setF,notify}){
 }
 
 function Sheet({sheet,close,upd,notify}){
-  const[f,setF]=useState({type:docTypes[0],category:cats[0],date:todayStr(),emoji:'🎉',...(sheet.item||{})});
+  const[f,setF]=useState({type:docTypes[0],category:cats[0],date:todayStr(),emoji:'🎉',kind:sheet.presetKind||'certificate',vaultCat:'شهادات',progress:0,files:[],...(sheet.item||{})});
   const[busy,setBusy]=useState('');
   const set=(k,v)=>setF(s=>({...s,[k]:v}));
-  const titles={doc:'وثيقة جديدة',account:'حساب بنكي جديد',place:'مكان مفضل',task:'مهمة جديدة',routine:'خطوة روتين',shift:'مناوبة جديدة',countdown:sheet.item?'تعديل المناسبة':'مناسبة جديدة'};
+  const titles={doc:'وثيقة جديدة',account:'حساب بنكي جديد',place:'مكان مفضل',task:'مهمة جديدة',routine:'خطوة روتين',shift:'مناوبة جديدة',countdown:sheet.item?'تعديل المناسبة':'مناسبة جديدة',trip:sheet.item?'تعديل الرحلة':'رحلة جديدة',car:sheet.item?'تعديل السيارة':'سيارة جديدة',goal:sheet.item?'تعديل الهدف':'هدف جديد',vault:'ملف جديد للخزنة',cvEntry:sheet.item?'تعديل إدخال CV':'إدخال جديد في CV',cvCert:'إضافة شهادة / مؤتمر للـCV'};
 
   const guessDocType=t=>/تأمين|insurance/i.test(t)?'تأمين سيارة':/استمارة|registration/i.test(t)?'استمارة سيارة':
     /كرت العائلة|family/i.test(t)?'كرت عائلة':/جواز|passport/i.test(t)?'جواز سفر':/رخصة|driving/i.test(t)?'رخصة قيادة':
@@ -520,6 +537,61 @@ function Sheet({sheet,close,upd,notify}){
     else set('iban',v);
   };
 
+  const readFileData=file=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(file)});
+  const onGenericFile=async(file,cb)=>{
+    if(!file)return;setBusy('أقرأ الملف…');
+    try{
+      let img='',data='',text='';
+      if(file.type.startsWith('image/')){img=await compress(file);const r=await ocr(img);text=r.text||'';cb({img,text,r})}
+      else if(file.type==='application/pdf'||/\.pdf$/i.test(file.name)){
+        text=await pdfText(file).catch(()=>'');
+        if(file.size<2500000)data=await readFileData(file);
+        cb({img:'',data,text,r:null});
+      }else{notify('ارفع صورة أو ملف PDF');}
+    }catch{notify('تعذرت قراءة الملف، عبّ البيانات يدويًا')}
+    setBusy('');
+  };
+  const guessTitle=text=>{
+    const lines=(text||'').split(/\n+/).map(x=>x.trim()).filter(x=>x.length>8&&x.length<110);
+    const key=lines.find(l=>/certificate|شهادة|conference|مؤتمر|course|دورة|workshop|ورشة|symposium|ملتقى|diploma|fellowship|زمالة/i.test(l));
+    return key||lines.sort((a,b)=>b.length-a.length)[0]||'';
+  };
+  const guessOrg=text=>{
+    const lines=(text||'').split(/\n+/).map(x=>x.trim()).filter(Boolean);
+    const key=lines.find(l=>/university|جامعة|hospital|مستشفى|commission|هيئة|ministry|وزارة|society|جمعية|academy|أكاديمية|institute|معهد|center|مركز/i.test(l)&&l.length<110);
+    return key||'';
+  };
+  const guessDate=text=>{
+    const m=(text||'').match(/(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})|(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})/);
+    if(!m)return'';
+    let y,mo,d;if(m[1]){y=m[1];mo=m[2];d=m[3]}else{d=m[4];mo=m[5];y=m[6]}
+    if(+y<1990||+y>2045)return'';
+    return `${y}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+  };
+  const onCertFile=file=>onGenericFile(file,({img,data,text})=>{
+    const isConf=/conference|مؤتمر|symposium|ملتقى|congress/i.test(text);
+    setF(s=>({...s,img:img||s.img,data:data||s.data,fileName:file.name,
+      title:s.title||guessTitle(text),org:s.org||guessOrg(text),
+      date:s.date&&s.date!==todayStr()?s.date:(guessDate(text)||s.date),
+      kind:isConf?'conference':(s.kind||'certificate')}));
+    notify(guessTitle(text)?'قرأت الشهادة ورتبتها، راجعها وأكد وستدخل CV والخزنة':'ما قدرت أقرأ عنوانًا واضحًا، عبّه يدويًا');
+  });
+  const onVaultFile=file=>onGenericFile(file,({img,data,text})=>{
+    setF(s=>({...s,img:img||s.img,data:data||s.data,fileName:file.name,
+      title:s.title||guessTitle(text)||file.name.replace(/\.[^.]+$/,''),
+      date:s.date&&s.date!==todayStr()?s.date:(guessDate(text)||s.date)}));
+    notify('قرأت الملف، راجع العنوان والتصنيف وأكد');
+  });
+  const onTripFiles=async files=>{
+    const list=[...(f.files||[])];
+    for(const file of files){
+      if(file.type.startsWith('image/'))list.push({name:file.name,data:await compress(file,1400)});
+      else if(file.size<2500000)list.push({name:file.name,data:await readFileData(file)});
+      else list.push({name:file.name});
+    }
+    set('files',list);notify('أضفت الملفات للرحلة ✓');
+  };
+
   const save=()=>{
     const id=uid();
     if(sheet.kind==='doc'){if(!f.owner&&!f.number)return notify('عبّ الاسم أو الرقم على الأقل');upd('docs',a=>[{id,...f},...a])}
@@ -531,6 +603,30 @@ function Sheet({sheet,close,upd,notify}){
     if(sheet.kind==='countdown'){if(!f.title||!f.date)return notify('عبّ اسم المناسبة وتاريخها');
       const item={id:sheet.item?sheet.item.id:id,title:f.title,date:f.date,time:f.time||'',emoji:f.emoji||'🎉'};
       upd('countdowns',a=>sheet.item?a.map(x=>x.id===item.id?item:x):[...a,item])}
+
+    if(sheet.kind==='trip'){if(!f.title)return notify('عبّ وجهة الرحلة');
+      const item={...f,id:sheet.item?sheet.item.id:id};
+      upd('trips',a=>sheet.item?a.map(x=>x.id===item.id?item:x):[item,...a]);
+      if(f.from&&daysLeft(f.from)>=0)upd('countdowns',a=>a.some(c=>c.tripId===item.id)?a.map(c=>c.tripId===item.id?{...c,title:'سفر '+f.title,date:f.from}:c):[...a,{id:uid(),tripId:item.id,title:'سفر '+f.title,date:f.from,time:'',emoji:'✈️'}]);
+    }
+    if(sheet.kind==='car'){if(!f.name)return notify('عبّ اسم السيارة');
+      const item={...f,id:sheet.item?sheet.item.id:id};
+      upd('cars',a=>sheet.item?a.map(x=>x.id===item.id?item:x):[item,...a])}
+    if(sheet.kind==='goal'){if(!f.title)return notify('عبّ عنوان الهدف');
+      const item={...f,progress:+f.progress||0,id:sheet.item?sheet.item.id:id};
+      upd('goals',a=>sheet.item?a.map(x=>x.id===item.id?item:x):[item,...a])}
+    if(sheet.kind==='vault'){if(!f.title)return notify('ارفع الملف أو عبّ عنوانه');
+      upd('vault',a=>[{id,title:f.title,category:f.vaultCat||'أخرى',date:f.date,notes:f.notes||'',img:f.img||'',data:f.data||'',fileName:f.fileName||''},...a])}
+    if(sheet.kind==='cvEntry'||sheet.kind==='cvCert'){
+      if(!f.title)return notify('ارفع صورة الشهادة أو عبّ العنوان');
+      const entry={id:sheet.item?sheet.item.id:id,kind:f.kind||'certificate',title:f.title,org:f.org||'',date:f.date||'',end:f.end||'',desc:f.desc||'',img:f.img||''};
+      upd('cv',c=>{const base={...CV_SEED,...(c||{})};const entries=base.entries||[];
+        return{...base,entries:sheet.item?entries.map(e=>e.id===entry.id?entry:e):[entry,...entries]}});
+      if(sheet.kind==='cvCert'&&!sheet.item){
+        upd('vault',a=>[{id:uid(),title:f.title,category:f.kind==='conference'?'مؤتمرات':'شهادات',date:f.date,notes:f.org||'',img:f.img||'',data:f.data||'',fileName:f.fileName||''},...a]);
+        notify('أضفتها إلى CV وخزنة الملفات ✓');close();return;
+      }
+    }
     notify('تم الحفظ ✓');close();
   };
 
@@ -569,6 +665,60 @@ function Sheet({sheet,close,upd,notify}){
       {f.date&&<p className="place-done">{fmtDate(f.date)}</p>}
       <F k="time" label="الوقت (اختياري)" type="time"/></>}
 
+
+    {sheet.kind==='trip'&&<>
+      <F k="title" label="الوجهة" placeholder="مثال: موريشيوس، الرياض، دبي"/>
+      <F k="from" label="تاريخ السفر" type="date"/><F k="to" label="تاريخ العودة" type="date"/>
+      <F k="flight" label="الطيران" placeholder="مثال: الخطوط السعودية SV123 — 9ص"/>
+      <F k="hotel" label="الفندق"/><F k="booking" label="رقم الحجز" dir="ltr"/><F k="notes" label="ملاحظات"/>
+      <label className="upload"><ImagePlus size={24}/><b>تذاكر وحجوزات (صور أو PDF)</b><span>تقدر ترفع أكثر من ملف</span>
+        <input type="file" accept="image/*,.pdf" multiple hidden onChange={e=>onTripFiles([...e.target.files])}/></label>
+      {(f.files||[]).length>0&&<div className="file-chips">{f.files.map((x,i)=><span className="file-chip" key={i}>{x.name}</span>)}</div>}
+    </>}
+    {sheet.kind==='car'&&<>
+      <label className="upload"><ImagePlus size={24}/><b>{busy||'صورة السيارة أو الاستمارة (اختياري)'}</b><span>سأحاول قراءة الرقم وتاريخ الانتهاء</span>
+        <input type="file" accept="image/*,.pdf" hidden onChange={e=>onGenericFile(e.target.files[0],({img,text,r})=>{
+          setF(s=>({...s,img:img||s.img,plate:s.plate||r?.number||'',registrationExpiry:s.registrationExpiry||r?.expiry||''}));
+          notify('راجع البيانات وأكد')})}/></label>
+      {f.img&&<img className="preview" src={f.img} alt=""/>}
+      <F k="name" label="السيارة" placeholder="مثال: لاندكروزر 2022"/><F k="plate" label="رقم اللوحة"/>
+      <F k="registrationExpiry" label="انتهاء الاستمارة" type="date"/>
+      <F k="insuranceExpiry" label="انتهاء التأمين" type="date"/>
+      <F k="insuranceCompany" label="شركة التأمين"/><F k="policy" label="رقم وثيقة التأمين" dir="ltr"/>
+      <F k="nextService" label="موعد الصيانة القادمة" type="date"/><F k="serviceKm" label="عند عداد (كم)" dir="ltr"/>
+      <F k="notes" label="ملاحظات"/>
+    </>}
+    {sheet.kind==='goal'&&<>
+      <F k="title" label="الهدف" placeholder="مثال: قراءة كتاب، وزن مثالي، 50 صورة"/>
+      <label className="field"><span>التصنيف</span><select value={f.category} onChange={e=>set('category',e.target.value)}>
+        {['صحة','قراءة','تصوير','مهني','عائلي','مالي','أخرى'].map(c=><option key={c}>{c}</option>)}</select></label>
+      <label className="field"><span>الأيقونة</span><select value={f.emoji} onChange={e=>set('emoji',e.target.value)}>
+        {['🎯','🏃','📚','📷','💪','🌙','⭐','❤️'].map(e=><option key={e}>{e}</option>)}</select></label>
+      <label className="field"><span>نسبة الإنجاز: {f.progress||0}%</span>
+        <input type="range" min="0" max="100" step="5" value={f.progress||0} onChange={e=>set('progress',+e.target.value)}/></label>
+      <F k="deadline" label="الموعد المستهدف" type="date"/><F k="notes" label="ملاحظات"/>
+    </>}
+    {sheet.kind==='vault'&&<>
+      <label className="upload"><ImagePlus size={26}/><b>{busy||'ارفع الملف أو صوّره'}</b><span>شهادة، عقد، بحث، أي ملف مهم — أقرأ عنوانه وتاريخه</span>
+        <input type="file" accept="image/*,.pdf" hidden onChange={e=>onVaultFile(e.target.files[0])}/></label>
+      {f.img&&<img className="preview" src={f.img} alt=""/>}
+      <F k="title" label="عنوان الملف"/>
+      <label className="field"><span>التصنيف</span><select value={f.vaultCat} onChange={e=>set('vaultCat',e.target.value)}>
+        {VAULT_CATS.map(c=><option key={c}>{c}</option>)}</select></label>
+      <F k="date" label="التاريخ" type="date"/><F k="notes" label="ملاحظات"/>
+    </>}
+    {(sheet.kind==='cvEntry'||sheet.kind==='cvCert')&&<>
+      {sheet.kind==='cvCert'&&<label className="upload"><ImagePlus size={26}/><b>{busy||'ارفع صورة أو ملف الشهادة / المؤتمر'}</b>
+        <span>أقرأ العنوان والتاريخ والجهة، وتدخل CV وخزنة الملفات معًا بعد تأكيدك</span>
+        <input type="file" accept="image/*,.pdf" hidden onChange={e=>onCertFile(e.target.files[0])}/></label>}
+      {f.img&&<img className="preview" src={f.img} alt=""/>}
+      <label className="field"><span>النوع</span><select value={f.kind} onChange={e=>set('kind',e.target.value)}>
+        {Object.entries(CV_KINDS).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
+      <F k="title" label="العنوان (يفضل إنجليزي للـCV)" placeholder="مثال: ECMO Course Certificate"/>
+      <F k="org" label="الجهة / المنظم" placeholder="مثال: SCFHS, King Faisal Specialist Hospital"/>
+      <F k="date" label="التاريخ" type="date"/><F k="end" label="تاريخ الانتهاء (اختياري)" type="date"/>
+      <F k="desc" label="وصف مختصر"/>
+    </>}
     <button className="btn big" onClick={save} disabled={!!busy}>{busy||'حفظ'}</button>
   </div></div>;
 }
