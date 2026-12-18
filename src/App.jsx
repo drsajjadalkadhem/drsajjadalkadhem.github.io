@@ -228,10 +228,13 @@ export default function App(){
     <main key={tab} className="screen">
       {tab==='home'&&<>
         <header className="hero">
-          <div>
-            <p className="date">{dateLine}</p>
-            <h1>{greeting}، سجاد</h1>
-            <p className="sub">{todayShift?`مناوبتك اليوم: ${todayShift.title} ${todayShift.time||''}`:'يومك مرتب في مكان واحد.'}</p>
+          <div className="hero-main">
+            <div className="hero-mono" aria-hidden="true">س</div>
+            <div>
+              <p className="date">{dateLine}</p>
+              <h1>{greeting}، سجاد</h1>
+              <p className="sub">{todayShift?`مناوبتك اليوم: ${todayShift.title} ${todayShift.time||''}`:'يومك مرتب في مكان واحد.'}</p>
+            </div>
           </div>
           <div className="weather">
             <CloudSun size={30}/>
