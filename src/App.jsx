@@ -225,7 +225,7 @@ export default function App(){
       <div className="side-note">بياناتك محفوظة على هذا الجهاز حاليًا. المزامنة السحابية وحساب زوجتك في المرحلة الثانية.</div>
     </aside>
 
-    <main>
+    <main key={tab} className="screen">
       {tab==='home'&&<>
         <header className="hero">
           <div>
@@ -284,7 +284,7 @@ export default function App(){
 
       {tab==='docs'&&<Section title="الوثائق" action={()=>setSheet({kind:'doc'})} actionLabel="وثيقة جديدة">
         {data.docs.length===0?<Empty big text="ارفع صورة بطاقتك أو الاستمارة أو التأمين، وسأحاول قراءة الرقم وتاريخ الانتهاء تلقائيًا، ثم راجع وأكد."/>:
-        <div className="cards">{[...data.docs].sort((a,b)=>(daysLeft(a.expiry)??9999)-(daysLeft(b.expiry)??9999)).map(d=>{const n=daysLeft(d.expiry);return <article className="card item" key={d.id}>
+        <div className="cards">{[...data.docs].sort((a,b)=>(daysLeft(a.expiry)??9999)-(daysLeft(b.expiry)??9999)).map(d=>{const n=daysLeft(d.expiry);return <article className="card item wallet-pass" key={d.id}>
           {d.img?<img className="doc-img" src={d.img} alt=""/>:<div className="doc-img ph"><FileText size={34}/></div>}
           <div className="item-body"><b>{d.type}</b><span>{d.owner}</span>{d.number&&<span dir="ltr" className="num">{d.number}</span>}
           {d.expiry&&<span className={'badge '+(n<0?'red':n<=30?'amber':'green')}>{n<0?`منتهية منذ ${-n} يوم`:`باقي ${n} يوم`} · {fmtDate(d.expiry)}</span>}</div>
@@ -299,14 +299,14 @@ export default function App(){
 
       {tab==='accounts'&&<Section title="الحسابات البنكية" action={()=>setSheet({kind:'account'})} actionLabel="حساب جديد">
         {data.accounts.length===0?<Empty big text="ارفع صورة أو ملف الحساب بس، وأنا أستخرج الآيبان وأتعرف على البنك وأرتبه لك."/>:
-        <div className="cards">{data.accounts.map(a=><article className="card item" key={a.id}>
+        <div className="cards">{data.accounts.map(a=>{const bc=(bankFromIban(a.iban||'')||{}).color||'#123a7d';return <article className="card item bank-card" key={a.id} style={{'--bank':bc}}>
           <BankMark iban={a.iban} bank={a.bank}/>
           <div className="item-body"><b>{a.bank||'حساب بنكي'}</b><span>{a.owner}</span><span dir="ltr" className="num">{fmtIban(a.iban)}</span>{a.account&&<span dir="ltr" className="num">رقم الحساب: {a.account}</span>}</div>
           <div className="row-actions">
             <button className="btn small" onClick={()=>copy(a.iban.replace(/\s/g,''))}><Copy size={16}/> نسخ الآيبان</button>
             <button title="واتساب" onClick={()=>wa(`${a.bank}\n${a.owner}\n${a.iban}`)}><MessageCircle size={18}/></button>
             <button title="حذف" onClick={()=>upd('accounts',x=>x.filter(y=>y.id!==a.id))}><Trash2 size={18}/></button>
-          </div></article>)}</div>}
+          </div></article>})}</div>}
       </Section>}
 
       {tab==='social'&&<Social data={data} upd={upd} copy={copy} wa={wa} notify={notify}/>}
@@ -334,7 +334,7 @@ export default function App(){
       {tab==='cv'&&<CV data={data} upd={upd} setSheet={setSheet} copy={copy} wa={wa} notify={notify}/>}
     </main>
 
-    <nav className="tabbar">{mobileTabs.map(([id,label,Icon])=><button key={id} className={tab===id||(id==='more'&&!mobileTabs.some(t=>t[0]===tab))?'on':''} onClick={()=>setTab(id)}><Icon size={21}/><span>{label}</span></button>)}</nav>
+    <nav className="tabbar"><span className="tab-ind" style={{transform:`translateX(${-(Math.max(0,mobileTabs.findIndex(t=>t[0]===tab||(t[0]==='more'&&!mobileTabs.some(x=>x[0]===tab)))))*100}%)`}}/>{mobileTabs.map(([id,label,Icon])=><button key={id} className={tab===id||(id==='more'&&!mobileTabs.some(t=>t[0]===tab))?'on':''} onClick={()=>setTab(id)}><Icon size={21}/><span>{label}</span></button>)}</nav>
 
     {sheet&&<Sheet sheet={sheet} close={()=>setSheet(null)} upd={upd} notify={notify} setData={setData}/>}
     {toast&&<div className="toast">{toast}</div>}
