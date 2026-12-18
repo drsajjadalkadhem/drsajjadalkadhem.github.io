@@ -71,3 +71,12 @@ main{max-width:760px;margin:0 auto;padding:calc(18px + env(safe-area-inset-top))
   .quick{grid-template-columns:repeat(4,1fr)}.hero h1{font-size:42px}
   .overlay{align-items:center}.sheet{border-radius:30px}
 }
+.place-paste{border:2px dashed rgba(201,162,75,.65);background:#fffaf0;border-radius:20px;padding:18px;margin:16px 0}
+.place-paste b{display:flex;gap:8px;align-items:center;color:#123a7d;font-size:17px}
+.place-paste p{color:#5a6a8a;font-size:13.5px;line-height:1.8;margin:7px 0 12px}
+.place-paste textarea{width:100%;padding:13px;border-radius:15px;border:1.5px solid #dbe4f3;background:#fff;font:inherit;font-size:15px;resize:vertical}
+.place-paste textarea:focus{outline:2px solid #c9a24b;border-color:transparent}
+.place-results{display:flex;flex-direction:column;gap:8px;margin:4px 0 8px}
+.place-result{display:flex;gap:10px;align-items:center;text-align:right;background:#eef3fc;border:1px solid rgba(18,58,125,.12);border-radius:16px;padding:13px;color:#123a7d}
+.place-result span{display:flex;flex-direction:column}.place-result small{color:#5a6a8a}
+.place-done{color:#1d7a3d;font-weight:700;background:#e6f4ea;border-radius:13px;padding:11px 14px}

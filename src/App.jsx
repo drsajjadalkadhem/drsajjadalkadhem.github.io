@@ -11,6 +11,93 @@ const fmtDate=d=>d?new Intl.DateTimeFormat('ar-SA-u-ca-gregory',{day:'numeric',m
 const docTypes=['هوية','استمارة سيارة','تأمين سيارة','كرت عائلة','هوية ابنة','صورة شخصية 4×6','جواز سفر','رخصة قيادة','أخرى'];
 const cats=['مطعم','قهوة','تسوق','طبيعة','ترفيه','إقامة','أخرى'];
 
+const catGuess=s=>{s=(s||'').toLowerCase();
+  if(/مطعم|restaurant|kitchen|grill|burger|pizza|sushi|cafe restaurant|مأكولات|شاورما|برجر/.test(s))return'مطعم';
+  if(/كافيه|قهوة|coffee|cafe|café|bakery|مخبز|حلويات|dessert/.test(s))return'قهوة';
+  if(/فندق|hotel|resort|منتجع|شقق|suites|inn\b/.test(s))return'إقامة';
+  if(/مول|mall|سوق|market|store|متجر|shopping/.test(s))return'تسوق';
+  if(/حديقة|park|شاطئ|beach|جبل|mountain|بحيرة|lake|وادي|طبيعة/.test(s))return'طبيعة';
+  if(/متحف|museum|سينما|cinema|ملاهي|ترفيه|aquarium|حديقة حيوان|zoo/.test(s))return'ترفيه';
+  return'أخرى'};
+
+const cleanName=s=>decodeURIComponent(s||'').replace(/\+/g,' ').replace(/[-_]+/g,' ').replace(/\s+/g,' ').trim()
+  .replace(/\s*[|·•-]\s*(Google Maps|خرائط Google|Tripadvisor|Instagram|Apple Maps).*$/i,'').trim();
+
+async function reverseGeo(lat,lon){
+  const r=await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=jsonv2&addressdetails=1&accept-language=ar`);
+  const j=await r.json();const a=j.address||{};
+  return{country:a.country||'',city:a.city||a.town||a.village||a.county||a.state||'',area:a.suburb||a.neighbourhood||a.city_district||'',
+    name:(j.name||'').trim(),type:j.type||'',cls:j.class||''};
+}
+async function searchGeo(q){
+  const r=await fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=jsonv2&addressdetails=1&limit=5&accept-language=ar`);
+  const j=await r.json();
+  return j.map(x=>{const a=x.address||{};return{name:(x.name||x.display_name.split(',')[0]).trim(),
+    country:a.country||'',city:a.city||a.town||a.village||a.county||a.state||'',area:a.suburb||a.neighbourhood||'',
+    lat:+x.lat,lon:+x.lon,category:catGuess(`${x.name} ${x.type} ${x.class}`),
+    maps:`https://www.google.com/maps/search/?api=1&query=${x.lat},${x.lon}`}});
+}
+
+function parsePlaceUrl(raw){
+  let u;try{u=new URL(raw.trim())}catch{return null}
+  const out={maps:raw.trim(),name:'',lat:null,lon:null,query:''};
+  const path=decodeURIComponent(u.pathname);
+  let m;
+  if(m=path.match(/\/maps\/place\/([^/@]+)/))out.name=cleanName(m[1]);
+  if(m=path.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/)){out.lat=+m[1];out.lon=+m[2]}
+  if(m=raw.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/)){out.lat=+m[1];out.lon=+m[2]}
+  const q=u.searchParams.get('q')||u.searchParams.get('query')||u.searchParams.get('destination')||u.searchParams.get('daddr')||'';
+  if(q){const cm=q.match(/^(-?\d+\.\d+),\s*(-?\d+\.\d+)$/);
+    if(cm){out.lat=+cm[1];out.lon=+cm[2]}else out.query=cleanName(q)}
+  if(m=path.match(/\/maps\/search\/([^/@]+)/))out.query=cleanName(m[1]);
+  if(u.hostname.includes('apple.com')){out.query=out.query||cleanName(u.searchParams.get('q')||'');
+    const ll=u.searchParams.get('ll')||u.searchParams.get('coordinate')||'';
+    const cm=ll.match(/(-?\d+\.\d+),\s*(-?\d+\.\d+)/);if(cm){out.lat=+cm[1];out.lon=+cm[2]}}
+  if(u.hostname.includes('tripadvisor')){const seg=path.split('/').filter(Boolean).pop()||'';
+    out.name=cleanName(seg.replace(/\.html$/,'').replace(/^Review-.*?-Reviews-/,'').replace(/^Restaurant_Review-.*?-Reviews-/,'').replace(/^Hotel_Review-.*?-Reviews-/,''))}
+  if(u.hostname.includes('instagram')){const seg=path.split('/').filter(Boolean);
+    if(seg[0]==='explore'&&seg[1]==='locations')out.name=cleanName(seg[3]||'');
+    else if(seg[0])out.name=cleanName(seg[0])}
+  if(!out.name&&!out.query&&!out.lat){
+    const seg=path.split('/').filter(Boolean).pop()||'';
+    if(seg.length>3&&!/^(maps|place|search|index\.html?)$/i.test(seg))out.name=cleanName(seg.replace(/\.(html?|php)$/i,''))}
+  out.name=out.name||out.query;
+  return out;
+}
+
+async function resolvePlaceInput(input){
+  const text=input.trim();
+  if(!/^https?:\/\//i.test(text)){
+    const results=await searchGeo(text);
+    if(!results.length)throw new Error('ما لقيت مكان بهذا الاسم، جرّب تضيف المدينة');
+    return{results};
+  }
+  let parsed=parsePlaceUrl(text);
+  // روابط مختصرة أو بلا بيانات: حاول تتبع التحويل، ثم قارئ صفحات كبديل
+  if(!parsed.lat&&!parsed.name||/maps\.app\.goo\.gl|goo\.gl|g\.co|bit\.ly|t\.co/.test(text)){
+    try{const r=await fetch(text,{redirect:'follow'});if(r.url&&r.url!==text){const p2=parsePlaceUrl(r.url);if(p2&&(p2.lat||p2.name))parsed={...p2,maps:text}}}catch{}
+  }
+  if(!parsed.lat&&!parsed.name){
+    try{const r=await fetch('https://r.jina.ai/'+text);const t=await r.text();
+      const title=(t.match(/^Title:\s*(.+)$/m)||[])[1]||'';
+      const cm=t.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/)||t.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/);
+      if(cm){parsed.lat=+cm[1];parsed.lon=+cm[2]}
+      if(title&&!/google maps/i.test(title))parsed.name=cleanName(title);
+    }catch{}
+  }
+  let geo={};
+  if(parsed.lat!=null){try{geo=await reverseGeo(parsed.lat,parsed.lon)}catch{}}
+  let name=parsed.name||geo.name||'';
+  // اسم بلا إحداثيات: ابحث عنه لتكملة الدولة والمدينة
+  if(name&&!geo.country){
+    try{const rs=await searchGeo(name);if(rs.length){const b=rs[0];
+      return{place:{name,country:b.country,city:b.city,area:b.area,category:catGuess(name+' '+b.category),maps:text,lat:b.lat,lon:b.lon}}}}catch{}
+  }
+  if(!name&&!geo.country)throw new Error('ما قدرت أقرأ هذا الرابط. اكتب اسم المكان بس، وأنا أكمل الباقي');
+  return{place:{name:name||'مكان',country:geo.country||'',city:geo.city||'',area:geo.area||'',
+    category:catGuess(`${name} ${geo.type||''} ${geo.cls||''}`),maps:text,lat:parsed.lat,lon:parsed.lon}};
+}
+
 function compress(file,max=1200){return new Promise((res,rej)=>{const img=new Image();const url=URL.createObjectURL(file);img.onload=()=>{const s=Math.min(1,max/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=img.width*s;c.height=img.height*s;c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);res(c.toDataURL('image/jpeg',.82))};img.onerror=rej;img.src=url})}
 
 async function ocr(dataUrl){
@@ -165,10 +252,10 @@ function Places({data,upd,setSheet}){
   const list=data.places.filter(p=>f==='الكل'||p.country===f);
   return <Section title="الأماكن المفضلة" action={()=>setSheet({kind:'place'})} actionLabel="مكان جديد">
     {countries.length>1&&<div className="chips">{countries.map(c=><button key={c} className={f===c?'chip on':'chip'} onClick={()=>setF(c)}>{c}</button>)}</div>}
-    {list.length===0?<Empty big text="احفظ مطاعمك وأماكنك المفضلة حسب الدولة والمدينة والتصنيف."/>:
+    {list.length===0?<Empty big text="الصق رابط أي مكان، وأنا أعبّي اسمه ودولته ومدينته وتصنيفه تلقائيًا."/>:
     <div className="cards">{list.map(p=><article className="card item" key={p.id}>
       <div className="avatar"><MapPin/></div>
-      <div className="item-body"><b>{p.name}</b><span>{p.category} · {p.city}، {p.country}</span>{p.notes&&<span>{p.notes}</span>}</div>
+      <div className="item-body"><b>{p.name}</b><span>{p.category} · {[p.area,p.city,p.country].filter(Boolean).join('، ')}</span>{p.notes&&<span>{p.notes}</span>}</div>
       <div className="row-actions">
         <a className="btn small" target="_blank" rel="noreferrer" href={p.maps||`https://www.google.com/maps/search/${encodeURIComponent(p.name+' '+p.city)}`}><ExternalLink size={15}/> الخرائط</a>
         <button onClick={()=>upd('places',a=>a.filter(x=>x.id!==p.id))}><Trash2 size={18}/></button>
@@ -203,6 +290,42 @@ function Shifts({data,upd,setSheet,notify}){
           <input type="file" accept="image/*" hidden onChange={async e=>{const f=e.target.files[0];if(f){upd('scheduleImg',()=> '');const img=await compress(f,1600);upd('scheduleImg',()=>img);notify('تم حفظ الجدول ✓')}}}/></label>
       </div>
     </Section>
+  </>;
+}
+
+function PlaceForm({f,set,setF,notify}){
+  const[input,setInput]=useState('');
+  const[busy,setBusy]=useState(false);
+  const[results,setResults]=useState([]);
+  const[done,setDone]=useState(false);
+  const apply=p=>{setF(s=>({...s,name:p.name,country:p.country,city:p.city,area:p.area||'',
+    category:p.category||'أخرى',maps:p.maps||s.maps||'',lat:p.lat,lon:p.lon}));setDone(true);setResults([])};
+  const resolve=async()=>{
+    if(!input.trim())return notify('الصق رابط المكان أو اكتب اسمه');
+    setBusy(true);setResults([]);
+    try{const r=await resolvePlaceInput(input);
+      if(r.results){if(r.results.length===1)apply(r.results[0]);else setResults(r.results)}
+      else apply(r.place);
+    }catch(e){notify(e.message||'تعذر قراءة الرابط، اكتب اسم المكان')}
+    setBusy(false);
+  };
+  const F=({k,label,...p})=><label className="field"><span>{label}</span><input value={f[k]||''} onChange={e=>set(k,e.target.value)} {...p}/></label>;
+  return <>
+    <div className="place-paste">
+      <b><MapPin size={18}/> الصق رابط المكان بس</b>
+      <p>رابط خرائط Google أو Apple أو إنستغرام أو TripAdvisor، أو اكتب اسم المكان. أنا أعبّي الدولة والمدينة والتصنيف.</p>
+      <textarea dir="auto" rows={2} value={input} onChange={e=>setInput(e.target.value)}
+        placeholder="https://maps.app.goo.gl/…  أو  مطعم … الأحساء"/>
+      <button className="btn big" onClick={resolve} disabled={busy}>{busy?'أقرأ الرابط…':'عبّي البيانات تلقائيًا'}</button>
+    </div>
+    {results.length>0&&<div className="place-results"><b>اختر المكان الصحيح:</b>
+      {results.map((r,i)=><button key={i} className="place-result" onClick={()=>apply(r)}>
+        <MapPin size={17}/><span><b>{r.name}</b><small>{r.category} · {r.city}، {r.country}</small></span></button>)}
+    </div>}
+    {done&&<p className="place-done">✓ عبّيت البيانات، راجعها وعدّل أي شي قبل الحفظ.</p>}
+    <F k="name" label="اسم المكان"/><F k="country" label="الدولة"/><F k="city" label="المدينة"/><F k="area" label="الحي / المنطقة"/>
+    <label className="field"><span>التصنيف</span><select value={f.category} onChange={e=>set('category',e.target.value)}>{cats.map(c=><option key={c}>{c}</option>)}</select></label>
+    <F k="notes" label="ملاحظات"/><F k="maps" label="الرابط" dir="ltr"/>
   </>;
 }
 
@@ -248,9 +371,7 @@ function Sheet({sheet,close,upd,notify}){
       <F k="expiry" label="تاريخ الانتهاء" type="date"/>
     </>}
     {sheet.kind==='account'&&<><F k="bank" label="البنك" placeholder="مثال: الراجحي"/><F k="owner" label="اسم صاحب الحساب"/><F k="iban" label="الآيبان / رقم الحساب" dir="ltr" placeholder="SA.."/></>}
-    {sheet.kind==='place'&&<><F k="name" label="اسم المكان"/><F k="country" label="الدولة"/><F k="city" label="المدينة"/>
-      <label className="field"><span>التصنيف</span><select value={f.category} onChange={e=>set('category',e.target.value)}>{cats.map(c=><option key={c}>{c}</option>)}</select></label>
-      <F k="notes" label="ملاحظات"/><F k="maps" label="رابط خرائط (اختياري)" dir="ltr"/></>}
+    {sheet.kind==='place'&&<PlaceForm f={f} set={set} setF={setF} notify={notify}/>}
     {(sheet.kind==='task'||sheet.kind==='routine')&&<><F k="title" label={sheet.kind==='task'?'المهمة':'الخطوة'}/>{sheet.kind==='task'&&<F k="date" label="التاريخ" type="date"/>}</>}
     {sheet.kind==='shift'&&<><F k="title" label="المناوبة" placeholder="مثال: مناوبة PICU ليلية"/><F k="date" label="التاريخ" type="date"/><F k="time" label="الوقت" placeholder="مثال: 7م – 7ص"/></>}
 
