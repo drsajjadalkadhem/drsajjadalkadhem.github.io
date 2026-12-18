@@ -3,6 +3,7 @@ import {Home,FileText,Landmark,MapPin,CheckSquare,CalendarDays,Plus,Copy,Share2,
 import {ProfileCard,Trips,Family,Cars,Goals,Vault,CV,More,CV_KINDS,VAULT_CATS,CV_SEED,mergeCV} from './sections.jsx';
 import {SyncSection,loadMeta,saveMeta,diffMeta,mergeData,loadConfig,loadSession,cloudPull,cloudPush} from './sync.jsx';
 import {SecuritySection,LockScreen,useAppLock} from './security.jsx';
+import StatsView from './StatsView.jsx';
 import {resolvePlaceInput,BANKS,bankFromIban,cleanIban,ibanValid,fmtIban,extractBank,extractDocument,guessTitle,guessOrg,guessDate} from './extract.js';
 
 const KEY='yawmi-v1';
@@ -160,7 +161,7 @@ async function extractFromFile(file){
 const confidenceLabel=(level,ocrConf)=>`ثقة الاستخراج: ${level}${ocrConf!=null&&ocrConf<100?` · وضوح القراءة ${ocrConf}%`:''}`;
 
 export default function App(){
-  const[tab,setTab]=useState('home');
+  const[tab,setTab]=useState('home');const[statsOpen,setStatsOpen]=useState(()=>location.search.includes('stats'));
   const[data,setData]=useState(load);
   const[toast,setToast]=useState(null);
   const[weather,setWeather]=useState(()=>{try{return JSON.parse(localStorage.getItem('yawmi-weather')||'null')?.data||null}catch{return null}});
@@ -383,6 +384,7 @@ export default function App(){
       {tab==='vault'&&<Vault data={data} upd={upd} setSheet={setSheet} copy={copy} wa={wa}/>}
       {tab==='cv'&&<CV data={data} upd={upd} setSheet={setSheet} copy={copy} wa={wa} notify={notify}/>}
       {tab==='security'&&<SecuritySection data={data} notify={notify} lock={appLock.lock} setTab={setTab}/>}
+      {statsOpen&&<StatsView close={()=>setStatsOpen(false)}/>}
       {tab==='sync'&&<SyncSection data={data} meta={meta} applyMerged={applyMerged} notify={notify} copy={copy} syncStatus={syncStatus}/>}
     </main>
 
