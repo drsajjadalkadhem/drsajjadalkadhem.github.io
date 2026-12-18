@@ -1,4 +1,4 @@
-import React,{useEffect,useMemo,useRef,useState} from 'react';
+import React,{createContext,useContext,useEffect,useMemo,useRef,useState} from 'react';
 import {Home,FileText,Landmark,MapPin,CheckSquare,CalendarDays,Plus,Copy,Share2,Trash2,Check,Bell,Sunrise,CloudSun,ChevronRight,ChevronLeft,X,ImagePlus,ScanLine,ExternalLink,Mail,MessageCircle,Sparkles,AtSign,QrCode,LayoutGrid,Plane,Car,Target,Archive,GraduationCap,Users,IdCard,Camera,HeartPulse,Send,Ghost,Music,Clock,RefreshCw,Lock} from './icons.jsx';
 import {ProfileCard,Trips,Family,Cars,Goals,Vault,CV,More,CV_KINDS,VAULT_CATS,CV_SEED,mergeCV} from './sections.jsx';
 import {SyncSection,loadMeta,saveMeta,diffMeta,mergeData,loadConfig,loadSession,cloudPull,cloudPush} from './sync.jsx';
@@ -6,6 +6,10 @@ import {SecuritySection,LockScreen,useAppLock} from './security.jsx';
 import {resolvePlaceInput,BANKS,bankFromIban,cleanIban,ibanValid,fmtIban,extractBank,extractDocument,guessTitle,guessOrg,guessDate} from './extract.js';
 
 const KEY='yawmi-v1';
+// مكوّن الحقل يجب أن يكون ثابتًا خارج المكوّنات؛ تعريفه داخلها يعيد إنشاءه مع كل حرف فيفقد الحقل التركيز
+const FieldCtx=createContext({f:{},set:()=>{}});
+function F({k,label,...p}){const{f,set}=useContext(FieldCtx);
+  return <label className="field"><span>{label}</span><input value={f[k]||''} onChange={e=>set(k,e.target.value)} {...p}/></label>}
 const empty={docs:[],accounts:[],places:[],tasks:[],routine:[],shifts:[],countdowns:[],trips:[],cars:[],goals:[],vault:[],cv:null,scheduleImg:'',social:{ig1:'sajjady15',ig2:'sajjady15_picu',telegram:'',snapchat:'',whatsapp:'',x:'',tiktok:''}};
 const load=()=>{try{const d=JSON.parse(localStorage.getItem(KEY)||'{}');return{...empty,...d,social:{...empty.social,...(d.social||{})}}}catch{return empty}};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
@@ -517,7 +521,9 @@ function PlaceForm({f,set,setF,notify}){
     setF(s=>({...s,name:p.name,country:p.country||'',city:p.city||'',area:p.area||'',
       category:p.category||'أخرى',maps:p.maps||s.maps||'',lat:p.lat,lon:p.lon}));
     setResults([]);
-    setMessage({ok:true,text:`لقيته: ${p.name} — ${[p.area,p.city,p.country].filter(Boolean).join('، ')} · ${p.category||'أخرى'}${p.confidence?` · ثقة ${p.confidence}`:''}. راجع وعدّل أي شي قبل الحفظ.`});
+    const got=[p.area,p.city,p.country].filter(Boolean);
+    setMessage(got.length>=2?{ok:true,text:`لقيته: ${p.name} — ${got.join('، ')} · ${p.category||'أخرى'}${p.confidence?` · ثقة ${p.confidence}`:''}. راجع وعدّل أي شي قبل الحفظ.`}
+      :{ok:false,text:`وصلت لـ«${p.name}» لكن ما قدرت أجيب ${p.city||p.country?'باقي':'المدينة والدولة'} (خدمة الخرائط مشغولة أو محظورة). عبّ الدولة والمدينة بنفسك، أو اضغط الزر مرة ثانية بعد دقيقة.`});
   };
   const resolve=async()=>{
     if(!input.trim())return notify('الصق رابط المكان أو اكتب اسمه');
@@ -534,8 +540,7 @@ function PlaceForm({f,set,setF,notify}){
     }catch(e){setMessage({ok:false,text:e.message||'تعذر قراءة الرابط. اكتب اسم المكان بس.'})}
     setBusy(false);
   };
-  const F=({k,label,...p})=><label className="field"><span>{label}</span><input value={f[k]||''} onChange={e=>set(k,e.target.value)} {...p}/></label>;
-  return <>
+  return <FieldCtx.Provider value={{f,set}}>
     <div className="place-paste">
       <b><MapPin size={18}/> الصق رابط المكان بس</b>
       <p>رابط خرائط Google أو Apple أو إنستغرام أو TripAdvisor، حتى لو كان مختصرًا، أو اكتب اسم المكان. أنا أعبّي الاسم والدولة والمدينة والحي والتصنيف.</p>
@@ -554,7 +559,7 @@ function PlaceForm({f,set,setF,notify}){
     <F k="country" label="الدولة"/><F k="city" label="المدينة"/><F k="area" label="الحي / المنطقة"/>
     <label className="field"><span>التصنيف</span><select value={f.category} onChange={e=>set('category',e.target.value)}>{cats.map(c=><option key={c}>{c}</option>)}</select></label>
     <F k="notes" label="ملاحظات"/><F k="maps" label="الرابط" dir="ltr"/>
-  </>;
+  </FieldCtx.Provider>;
 }
 
 function Sheet({sheet,close,upd,notify}){
@@ -682,9 +687,8 @@ function Sheet({sheet,close,upd,notify}){
     notify('تم الحفظ');close();
   };
 
-  const F=({k,label,...p})=><label className="field"><span>{label}</span><input value={f[k]||''} onChange={e=>set(k,e.target.value)} {...p}/></label>;
 
-  return <div className="overlay" onClick={close}><div className="sheet" ref={sheetRef} role="dialog" aria-modal="true" aria-label={titles[sheet.kind]} onClick={e=>e.stopPropagation()}>
+  return <FieldCtx.Provider value={{f,set}}><div className="overlay" onClick={close}><div className="sheet" ref={sheetRef} role="dialog" aria-modal="true" aria-label={titles[sheet.kind]} onClick={e=>e.stopPropagation()}>
     <div className="grab"/><div className="sheet-head"><h2>{titles[sheet.kind]}</h2><button className="icon" onClick={close} aria-label="إغلاق"><X/></button></div>
 
     {extractInfo&&<p className={'extract-info '+(extractInfo.level==='عالية'?'ok':extractInfo.level==='متوسطة'?'mid':'low')}><b>{confidenceLabel(extractInfo.level,extractInfo.ocr)}</b>{extractInfo.text&&<span>{extractInfo.text}</span>}<span>راجع كل خانة قبل الحفظ، وما لم أتأكد منه تركته فارغًا.</span></p>}
@@ -772,5 +776,5 @@ function Sheet({sheet,close,upd,notify}){
         <textarea className="cv-summary" dir="auto" rows={3} value={f.desc||''} onChange={e=>set('desc',e.target.value)}/></label>
     </>}
     <button className="btn big" onClick={save} disabled={!!busy}>{busy||'حفظ'}</button>
-  </div></div>;
+  </div></div></FieldCtx.Provider>;
 }

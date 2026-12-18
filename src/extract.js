@@ -25,6 +25,7 @@ const usableName = s => {
   const v = cleanName(s);
   if (!v || looksLikeCode(v)) return '';
   if (/^(google maps|maps|place|search|home|index)$/i.test(v)) return '';
+  if (/dynamic link not found|page not found|not found|sign in|access denied|forbidden|just a moment|attention required|redirecting|before you continue|404|403|error/i.test(v)) return '';
   if (!/[\u0600-\u06FFA-Za-z]{2,}/.test(v)) return '';
   return v;
 };
@@ -240,11 +241,38 @@ export async function resolveShortLink(url, fetchImpl = fetch) {
   return scored[0]?.p || null;
 }
 
+/* Nominatim يسمح بطلب واحد في الثانية: نرتّب الطلبات في طابور، نحفظ النتائج، ونعيد المحاولة عند 429 */
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let nomChain = Promise.resolve(), nomLast = 0;
+const nomCache = new Map();
 async function nominatim(fetchImpl, path) {
-  const r = await fetchWithTimeout(fetchImpl, 'https://nominatim.openstreetmap.org/' + path, 8000,
-    { headers: { Accept: 'application/json' } });
-  if (!r.ok) throw new Error('nominatim ' + r.status);
-  return r.json();
+  const real = fetchImpl === globalThis.fetch;
+  if (nomCache.has(path)) return nomCache.get(path);
+  const run = async () => {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      if (real) { const wait = nomLast + 1100 - Date.now(); if (wait > 0) await sleep(wait); nomLast = Date.now() }
+      const r = await fetchWithTimeout(fetchImpl, 'https://nominatim.openstreetmap.org/' + path, 9000,
+        { headers: { Accept: 'application/json' } });
+      if (r.status === 429 || r.status === 503) { if (real) await sleep(1800 * (attempt + 1)); continue }
+      if (!r.ok) throw new Error('nominatim ' + r.status);
+      return r.json();
+    }
+    throw new Error('nominatim busy');
+  };
+  const p = nomChain.then(run, run);
+  nomChain = p.catch(() => {});
+  nomCache.set(path, p);
+  p.catch(() => nomCache.delete(path));
+  return p;
+}
+/* بديل عند تعذر Nominatim: خدمة عكسية مجانية تدعم المتصفح (بدون مفتاح) */
+export async function reverseFallback(lat, lon, fetchImpl = fetch) {
+  const r = await fetchWithTimeout(fetchImpl,
+    `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=ar`, 8000);
+  if (!r.ok) throw new Error('bdc ' + r.status);
+  const j = await r.json();
+  return { country: j.countryName || '', city: j.city || j.locality || j.principalSubdivision || '',
+    area: j.locality && j.locality !== (j.city || '') ? j.locality : '', name: '', type: '', cls: '' };
 }
 const addrOf = a => ({
   country: a?.country || '',
@@ -324,12 +352,15 @@ export async function resolvePlaceInput(input, fetchImpl = fetch) {
     country: parsed.country || '', lat: parsed.lat, lon: parsed.lon, maps: text };
 
   if (place.lat != null) {
-    try {
-      const geo = await reverseGeo(place.lat, place.lon, fetchImpl);
-      place = { ...place, name: place.name || geo.name,
-        area: place.area || geo.area, city: place.city || geo.city, country: place.country || geo.country,
-        _type: `${geo.type} ${geo.cls}` };
-    } catch {}
+    let geo = null;
+    try { geo = await reverseGeo(place.lat, place.lon, fetchImpl) } catch {}
+    if (!geo || (!geo.city && !geo.country)) {
+      try { const fb = await reverseFallback(place.lat, place.lon, fetchImpl);
+        geo = { ...(geo || { name: '', type: '', cls: '' }), area: geo?.area || fb.area, city: fb.city, country: fb.country } } catch {}
+    }
+    if (geo) place = { ...place, name: place.name || geo.name,
+      area: place.area || geo.area, city: place.city || geo.city, country: place.country || geo.country,
+      _type: `${geo.type || ''} ${geo.cls || ''}` };
   }
   if (place.name && (!place.country || !place.city)) {
     try {
