@@ -164,7 +164,7 @@ export const CV_KINDS={education:'التعليم والتدريب',leadership:'�
 const KIND_ICON={education:GraduationCap,leadership:Users,teaching:BookOpen,qi:Target,publication:BookOpen,certificate:Award,conference:Users,experience:Briefcase,skill:Stethoscope};
 const E=(id,kind,title,org,dateLabel,desc='',extra={})=>({id,kind,title,org,dateLabel,desc,date:'',end:'',...extra});
 export const CV_SEED={
- version:2,
+ version:3,
  name:'SAJJAD MOHAMMED ALKADHEM',
  title:'Consultant Pediatrician | Pediatric Intensive Care Fellow',
  credentials:'MBBS • Saudi Board of Pediatrics | PICU Fellowship completion: January 2027 (expected)',
@@ -172,7 +172,7 @@ export const CV_SEED={
  interests:'Pediatric cardiac intensive care • Extracorporeal life support • Mechanical ventilation • Point-of-care ultrasound • Continuous kidney replacement therapy • Simulation-based education • Patient safety and quality improvement',
  languages:'Arabic, English',
  competencies:'Advanced pediatric airway management\nVV and VA ECMO\nUltrasound-guided central, arterial and dialysis access\nPoint-of-care ultrasound: vascular, cardiac and lung\nThoracic procedures: chest drains, needle decompression\nContinuous kidney replacement therapy (CKRT)\nInvasive hemodynamic monitoring\nSimulation-based education, QI and patient safety',
- email:'sajjad.alkadhem@gmail.com',phone:'+966 54 577 7608',location:'Al Ahsa, Saudi Arabia',
+ email:'',phone:'+966 54 577 7608',location:'Al Ahsa, Saudi Arabia',
  entries:[
   E('cv-edu-1','education','Saudi Board Fellowship in Pediatric Intensive Care','','2023 – January 2027 (expected)','Almoosa Specialist Hospital, Al Ahsa, Saudi Arabia — Jan 2026 – Present\nKing Fahad Medical City, Riyadh, Saudi Arabia — 2023 – Dec 2025'),
   E('cv-edu-2','education','Saudi Board of Pediatrics Residency Program','Maternity and Children\'s Hospital, Al Ahsa, Saudi Arabia','2019 – 2023'),
@@ -224,7 +224,8 @@ export const CV_SEED={
 const OLD_SEED_IDS=new Set(['seed1','seed2','seed3']);
 export function mergeCV(saved){
   if(!saved)return CV_SEED;
-  if(saved.version>=2)return {...CV_SEED,...saved,entries:saved.entries||CV_SEED.entries};
+  if(saved.version>=3)return {...CV_SEED,...saved,entries:saved.entries||CV_SEED.entries};
+  if(saved.version>=2)return {...CV_SEED,...saved,version:3,email:'',entries:saved.entries||CV_SEED.entries};
   const custom=(saved.entries||[]).filter(e=>!OLD_SEED_IDS.has(e.id));
   const seedIds=new Set(CV_SEED.entries.map(e=>e.id));
   return {...CV_SEED,entries:[...custom.filter(e=>!seedIds.has(e.id)),...CV_SEED.entries]};
