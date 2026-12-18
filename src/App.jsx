@@ -1,7 +1,8 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
-import {Home,FileText,Landmark,MapPin,CheckSquare,CalendarDays,Plus,Copy,Share2,Trash2,Check,Bell,Sunrise,CloudSun,ChevronRight,ChevronLeft,X,ImagePlus,ScanLine,ExternalLink,Mail,MessageCircle,Sparkles,AtSign,QrCode,LayoutGrid,Plane,Car,Target,Archive,GraduationCap,Users,IdCard,Camera,HeartPulse,Send,Ghost,Music,Clock,RefreshCw} from './icons.jsx';
+import {Home,FileText,Landmark,MapPin,CheckSquare,CalendarDays,Plus,Copy,Share2,Trash2,Check,Bell,Sunrise,CloudSun,ChevronRight,ChevronLeft,X,ImagePlus,ScanLine,ExternalLink,Mail,MessageCircle,Sparkles,AtSign,QrCode,LayoutGrid,Plane,Car,Target,Archive,GraduationCap,Users,IdCard,Camera,HeartPulse,Send,Ghost,Music,Clock,RefreshCw,Lock} from './icons.jsx';
 import {ProfileCard,Trips,Family,Cars,Goals,Vault,CV,More,CV_KINDS,VAULT_CATS,CV_SEED,mergeCV} from './sections.jsx';
 import {SyncSection,loadMeta,saveMeta,diffMeta,mergeData,loadConfig,loadSession,cloudPull,cloudPush} from './sync.jsx';
+import {SecuritySection,LockScreen,useAppLock} from './security.jsx';
 import {resolvePlaceInput,BANKS,bankFromIban,cleanIban,ibanValid,fmtIban,extractBank,extractDocument,guessTitle,guessOrg,guessDate} from './extract.js';
 
 const KEY='yawmi-v1';
@@ -157,13 +158,16 @@ const confidenceLabel=(level,ocrConf)=>`ثقة الاستخراج: ${level}${ocr
 export default function App(){
   const[tab,setTab]=useState('home');
   const[data,setData]=useState(load);
-  const[toast,setToast]=useState('');
-  const[weather,setWeather]=useState(null);
+  const[toast,setToast]=useState(null);
+  const[weather,setWeather]=useState(()=>{try{return JSON.parse(localStorage.getItem('yawmi-weather')||'null')?.data||null}catch{return null}});
+  const[weatherState,setWeatherState]=useState('loading');
+  const appLock=useAppLock();
+  const dataRef=useRef(null);
   const[sheet,setSheet]=useState(null); // {kind, item?}
   const[install,setInstall]=useState(()=>!localStorage.getItem('yawmi-install-dismissed')&&!window.matchMedia('(display-mode: standalone)').matches);
   const[meta,setMeta]=useState(loadMeta);
   const[syncStatus,setSyncStatus]=useState('');
-  const prevData=useRef(data);
+  const prevData=useRef(data);dataRef.current=data;
   const suppressDiff=useRef(false);
   const lastCloudHash=useRef('');
   const cloudReady=()=>{const c=loadConfig();return c&&loadSession()?c:null};
@@ -204,7 +208,7 @@ export default function App(){
   },[data,meta]);
 
   useEffect(()=>{try{localStorage.setItem(KEY,JSON.stringify(data))}catch{notify('مساحة التخزين ممتلئة، احذف صورًا كبيرة')}},[data]);
-  useEffect(()=>{fetch('https://api.open-meteo.com/v1/forecast?latitude=25.43&longitude=49.59&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&timezone=Asia%2FRiyadh').then(r=>r.json()).then(setWeather).catch(()=>{})},[]);
+  useEffect(()=>{fetch('https://api.open-meteo.com/v1/forecast?latitude=25.43&longitude=49.59&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&timezone=Asia%2FRiyadh').then(r=>r.json()).then(w=>{if(!w?.current)throw 0;setWeather(w);setWeatherState('ok');try{localStorage.setItem('yawmi-weather',JSON.stringify({at:Date.now(),data:w}))}catch{}}).catch(()=>setWeatherState('error'))},[]);
   const expiring=useMemo(()=>{const docs=data.docs.filter(d=>{const n=daysLeft(d.expiry);return n!==null&&n<=30}).map(d=>({id:d.id,label:`${d.type} — ${d.owner||''}`,days:daysLeft(d.expiry),date:d.expiry}));
     const cars=(data.cars||[]).flatMap(c=>[['استمارة',c.registrationExpiry],['تأمين',c.insuranceExpiry]].filter(([,dt])=>{const n=daysLeft(dt);return n!==null&&n<=30}).map(([l,dt])=>({id:c.id+l,label:`${l} ${c.name}`,days:daysLeft(dt),date:dt})));
     return[...docs,...cars].sort((a,b)=>a.days-b.days)},[data.docs,data.cars]);
@@ -212,8 +216,16 @@ export default function App(){
     const k='yawmi-notified-'+todayStr();if(!localStorage.getItem(k)){localStorage.setItem(k,'1');
       new Notification('يومي — تنبيه انتهاء',{body:expiring.map(d=>`${d.label}: ${d.days} يوم`).join('\n')})}}},[expiring]);
 
-  const notify=m=>{setToast(m);setTimeout(()=>setToast(''),2600)};
-  const upd=(k,fn)=>setData(d=>({...d,[k]:fn(d[k])}));
+  const toastTimer=useRef(0);
+  const notify=(m,action)=>{clearTimeout(toastTimer.current);setToast({text:m,action});toastTimer.current=setTimeout(()=>setToast(null),action?7000:2600)};
+  // أي تعديل يُنقص عدد عناصر قائمة = حذف: نحفظ لقطة قبله ونعرض زر «تراجع»
+  const upd=(k,fn)=>{
+    const cur=dataRef.current;
+    if(cur&&Array.isArray(cur[k])){try{const nv=fn(cur[k]);
+      if(Array.isArray(nv)&&nv.length<cur[k].length){const snap=cur;
+        notify('تم الحذف',{label:'تراجع',run:()=>{setData(snap);setToast(null)}})}}catch{}}
+    setData(d=>({...d,[k]:fn(d[k])}));
+  };
   const copy=async t=>{try{await navigator.clipboard.writeText(t);notify('تم النسخ')}catch{notify('تعذر النسخ')}};
   const shareText=t=>{if(navigator.share)navigator.share({text:t}).catch(()=>{});else copy(t)};
   const wa=t=>window.open('https://wa.me/?text='+encodeURIComponent(t),'_blank');
@@ -223,16 +235,23 @@ export default function App(){
   const dateLine=`${new Intl.DateTimeFormat('ar-SA-u-ca-gregory',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(new Date())} · ${fmtHijri(new Date())}`;
   const todayTasks=data.tasks.filter(t=>!t.date||t.date===todayStr());
   const todayShift=data.shifts.find(s=>s.date===todayStr());
+  const nextShift=[...data.shifts].filter(s=>s.date>=todayStr()).sort((a,b)=>a.date.localeCompare(b.date)||(a.time||'').localeCompare(b.time||''))[0];
+  const tasksLeft=todayTasks.filter(t=>!t.done).length;
+  const routineDone=data.routine.filter(r=>r.doneDate===todayStr()).length;
+  const itemCount=['docs','accounts','places','tasks','shifts','trips','cars','goals','vault'].reduce((n,k)=>n+(data[k]||[]).length,0)+((data.cv?.entries||[]).length);
+  const lastBackup=+localStorage.getItem('yawmi-last-backup')||0;
+  const needBackup=itemCount>=3&&(!lastBackup||Date.now()-lastBackup>14*864e5)&&!localStorage.getItem('yawmi-backup-dismissed-'+todayStr());
+  const shiftWhen=s=>{const n=daysLeft(s.date);return n===0?'اليوم':n===1?'غدًا':`بعد ${n} أيام`};
 
   const tabs=[['home','الرئيسية',Home],['docs','الوثائق',FileText],['accounts','الحسابات',Landmark],['places','الأماكن',MapPin],['tasks','المهام',CheckSquare],['shifts','المناوبات',CalendarDays],['social','حساباتي',AtSign],
-    ['profile','بطاقة التعريف',IdCard],['cv','سيرتي الذاتية',GraduationCap],['trips','محفظة السفر',Plane],['family','ألبوم العائلة',Users],['cars','سجل السيارات',Car],['goals','أهداف ومتابعة',Target],['vault','خزنة الملفات',Archive],['sync','نقل البيانات لجهاز ثاني',RefreshCw]];
+    ['profile','بطاقة التعريف',IdCard],['cv','سيرتي الذاتية',GraduationCap],['trips','محفظة السفر',Plane],['family','ألبوم العائلة',Users],['cars','سجل السيارات',Car],['goals','أهداف ومتابعة',Target],['vault','خزنة الملفات',Archive],['sync','نقل البيانات لجهاز ثاني',RefreshCw],['security','الأمان والتخزين',Lock]];
   const mobileTabs=[['home','الرئيسية',Home],['docs','الوثائق',FileText],['accounts','الحسابات',Landmark],['tasks','المهام',CheckSquare],['more','المزيد',LayoutGrid]];
 
   return <div className="app">
     <div className="aurora"/>
     <aside className="sidebar">
       <div className="brand"><img src="./icon-192.png" alt=""/><div><b>يومي</b><span>لوحة سجاد الشخصية</span></div></div>
-      {tabs.map(([id,label,Icon])=><button key={id} className={tab===id?'nav on':'nav'} onClick={()=>setTab(id)}><Icon size={20}/>{label}</button>)}
+      {tabs.map(([id,label,Icon])=><button key={id} aria-current={tab===id?'page':undefined} className={tab===id?'nav on':'nav'} onClick={()=>setTab(id)}><Icon size={20}/>{label}</button>)}
       <div className="side-note">{syncStatus||'بياناتك على هذا الجهاز. انقلها من قسم «نقل البيانات لجهاز ثاني» لتظهر في كل أجهزتك.'}</div>
     </aside>
 
@@ -244,29 +263,41 @@ export default function App(){
             <div>
               <p className="date">{dateLine}</p>
               <h1>{greeting}، سجاد</h1>
-              <p className="sub">{todayShift?`مناوبتك اليوم: ${todayShift.title} ${todayShift.time||''}`:'يومك مرتب في مكان واحد.'}</p>
+              <p className="sub">{todayShift?<>مناوبتك اليوم: <bdi dir="auto">{todayShift.title}</bdi> <bdi dir="auto">{todayShift.time||''}</bdi></>:'يومك مرتب في مكان واحد.'}</p>
             </div>
           </div>
           <div className="weather">
             <CloudSun size={30}/>
-            {weather?<><b>{Math.round(weather.current.temperature_2m)}°</b><span>الأحساء · العظمى {Math.round(weather.daily.temperature_2m_max[0])}° / الصغرى {Math.round(weather.daily.temperature_2m_min[0])}°</span></>:<span>طقس الأحساء…</span>}
+            {weather?<><b>{Math.round(weather.current.temperature_2m)}°</b><span>الأحساء · العظمى {Math.round(weather.daily.temperature_2m_max[0])}° / الصغرى {Math.round(weather.daily.temperature_2m_min[0])}°{weatherState==='error'?' · آخر قراءة محفوظة':''}</span></>:weatherState==='error'?<span>الطقس غير متاح الآن</span>:<span className="skeleton" aria-label="جارٍ تحميل الطقس"/>}
           </div>
         </header>
 
         {install&&<section className="card install"><Sparkles/><div><b>ثبّت «يومي» كتطبيق</b><p>آيفون: مشاركة ← إضافة إلى الشاشة الرئيسية. أندرويد: القائمة ← تثبيت التطبيق.</p></div><button className="ghost" onClick={()=>{localStorage.setItem('yawmi-install-dismissed','1');setInstall(false)}}>لاحقًا</button></section>}
 
-        {expiring.length>0&&<section className="card alert"><Bell/><div><b>وثائق تقترب من الانتهاء</b>{expiring.map(d=><p key={d.id}>{d.label} · {d.days<0?'منتهية':`باقي ${d.days} يوم`} ({fmtDate(d.date)})</p>)}</div>
-          {'Notification'in window&&Notification.permission!=='granted'&&<button className="btn small" onClick={async()=>{await Notification.requestPermission();notify('تم تفعيل التنبيهات')}}>فعّل التنبيهات</button>}</section>}
+        <div className="stats" role="list">
+          <button role="listitem" onClick={()=>setTab('tasks')} className="stat"><b>{tasksLeft}</b><span>{tasksLeft===0&&todayTasks.length?'أنجزت مهام اليوم':'مهام متبقية'}</span></button>
+          <button role="listitem" onClick={()=>setTab('tasks')} className="stat">
+            <Ring pct={data.routine.length?routineDone/data.routine.length:0}/><span>{data.routine.length?`الروتين ${routineDone}/${data.routine.length}`:'أضف روتينك'}</span></button>
+          <button role="listitem" onClick={()=>setTab('shifts')} className="stat"><b>{nextShift?shiftWhen(nextShift):'—'}</b><span>{nextShift?'المناوبة القادمة':'لا مناوبات قادمة'}</span></button>
+          <button role="listitem" onClick={()=>setTab('docs')} className={'stat'+(expiring.length?' warn':'')}><b>{expiring.length}</b><span>{expiring.length?'تنتهي خلال 30 يومًا':'لا شيء ينتهي قريبًا'}</span></button>
+        </div>
+
+        {needBackup&&<section className="card alert backup"><Archive/><div><b>{lastBackup?'مرّ أكثر من أسبوعين على آخر نسخة احتياطية':'خذ أول نسخة احتياطية'}</b><p>بياناتك محفوظة داخل المتصفح فقط، ولو انمسح تضيع. النسخة المشفرة تأخذ دقيقة.</p></div>
+          <div className="alert-actions"><button className="btn small" onClick={()=>setTab('sync')}>خذ نسخة الآن</button>
+          <button className="ghost" onClick={()=>{localStorage.setItem('yawmi-backup-dismissed-'+todayStr(),'1');notify('سأذكّرك غدًا')}}>لاحقًا</button></div></section>}
+
+        {expiring.length>0&&<section className="card alert"><Bell/><div><b>وثائق تقترب من الانتهاء</b>{expiring.map(d=><p key={d.id} className="alert-line"><span>{d.label}</span><span className={'badge '+(d.days<0?'red':'amber')}>{d.days<0?`منتهية منذ ${-d.days} يوم`:d.days===0?'تنتهي اليوم':`باقي ${d.days} يوم`}</span></p>)}</div>
+          {'Notification'in window&&Notification.permission==='default'&&<div className="alert-actions"><button className="btn small" onClick={async()=>{await Notification.requestPermission();notify('تم تفعيل التنبيهات')}}>فعّل التنبيهات</button></div>}</section>}
 
         <div className="grid2">
           <section className="card">
             <div className="card-head"><h2><Sunrise size={19}/> روتين الصباح</h2><button className="ghost" onClick={()=>setTab('tasks')}>تعديل</button></div>
-            {data.routine.length===0?<Empty text="أضف خطوات روتينك الصباحي من تبويب المهام."/>:
+            {data.routine.length===0?<Empty text="خطوات صغيرة تبدأ بها يومك: قهوة، رياضة، مراجعة المناوبة." cta="أضف أول خطوة" onCta={()=>setSheet({kind:'routine'})}/>:
               data.routine.map(r=><CheckRow key={r.id} item={r} onToggle={()=>upd('routine',a=>a.map(x=>x.id===r.id?{...x,doneDate:x.doneDate===todayStr()?'':todayStr()}:x))} done={r.doneDate===todayStr()}/>)}
           </section>
           <section className="card">
             <div className="card-head"><h2><CheckSquare size={19}/> مهام اليوم</h2><button className="ghost" onClick={()=>setSheet({kind:'task'})}><Plus size={16}/> مهمة</button></div>
-            {todayTasks.length===0?<Empty text="لا مهام اليوم. أضف أول مهمة."/>:
+            {todayTasks.length===0?<Empty text="ما عندك مهام اليوم. يوم هادئ، أو أضف أول مهمة." cta="مهمة جديدة" onCta={()=>setSheet({kind:'task'})}/>:
               todayTasks.map(t=><CheckRow key={t.id} item={t} done={t.done} onToggle={()=>upd('tasks',a=>a.map(x=>x.id===t.id?{...x,done:!x.done}:x))}/>)}
           </section>
         </div>
@@ -274,7 +305,7 @@ export default function App(){
         <section>
           <div className="sec-head"><h2 className="cd-title">العدّ التنازلي <span>للمناسبات القادمة</span></h2>
             <button className="btn small" onClick={()=>setSheet({kind:'countdown'})}><Plus size={15}/> مناسبة</button></div>
-          {(data.countdowns||[]).length===0?<div className="card"><Empty text="أضف مناسبة قادمة — سفر، عيد ميلاد، إجازة — وشاهد العدّ التنازلي الحي."/></div>:
+          {(data.countdowns||[]).length===0?<div className="card"><Empty text="أضف مناسبة قادمة — سفر، عيد ميلاد، إجازة — وشاهد العدّ التنازلي الحي." cta="أضف مناسبة" onCta={()=>setSheet({kind:'countdown'})}/></div>:
           <div className="cards">{[...data.countdowns].sort((a,b)=>a.date.localeCompare(b.date)).map(c=>
             <CountdownCard key={c.id} c={c}
               onEdit={()=>setSheet({kind:'countdown',item:c})}
@@ -298,29 +329,29 @@ export default function App(){
       </>}
 
       {tab==='docs'&&<Section title="الوثائق" action={()=>setSheet({kind:'doc'})} actionLabel="وثيقة جديدة">
-        {data.docs.length===0?<Empty big text="ارفع صورة بطاقتك أو الاستمارة أو التأمين، وسأحاول قراءة الرقم وتاريخ الانتهاء تلقائيًا، ثم راجع وأكد."/>:
+        {data.docs.length===0?<Empty big text="ارفع صورة بطاقتك أو الاستمارة أو التأمين، وسأحاول قراءة الرقم وتاريخ الانتهاء تلقائيًا، ثم راجع وأكد." cta="أضف أول وثيقة" onCta={()=>setSheet({kind:'doc'})}/>:
         <div className="cards">{[...data.docs].sort((a,b)=>(daysLeft(a.expiry)??9999)-(daysLeft(b.expiry)??9999)).map(d=>{const n=daysLeft(d.expiry);return <article className="card item wallet-pass" key={d.id}>
           {d.img?<img className="doc-img" src={d.img} alt=""/>:<div className="doc-img ph"><FileText size={34}/></div>}
           <div className="item-body"><b>{d.type}</b><span>{d.owner}</span>{d.number&&<span dir="ltr" className="num">{d.number}</span>}
           {d.expiry&&<span className={'badge '+(n<0?'red':n<=30?'amber':'green')}>{n<0?`منتهية منذ ${-n} يوم`:`باقي ${n} يوم`} · {fmtDate(d.expiry)}</span>}</div>
           <div className="row-actions">
-            <button title="واتساب" onClick={()=>wa(`${d.type} — ${d.owner}\nالرقم: ${d.number||''}\nالانتهاء: ${fmtDate(d.expiry)}`)}><MessageCircle size={18}/></button>
-            <button title="إيميل" onClick={()=>location.href=`mailto:?subject=${encodeURIComponent(d.type)}&body=${encodeURIComponent(`${d.owner}\n${d.number||''}\n${fmtDate(d.expiry)}`)}`}><Mail size={18}/></button>
-            <button title="نسخ" onClick={()=>copy(`${d.type} — ${d.owner} — ${d.number||''} — ${fmtDate(d.expiry)}`)}><Copy size={18}/></button>
-            <button title="مشاركة" onClick={()=>shareText(`${d.type} — ${d.owner} — ${d.number||''}`)}><Share2 size={18}/></button>
-            <button title="حذف" onClick={()=>upd('docs',a=>a.filter(x=>x.id!==d.id))}><Trash2 size={18}/></button>
+            <button title="واتساب" aria-label="واتساب" onClick={()=>wa(`${d.type} — ${d.owner}\nالرقم: ${d.number||''}\nالانتهاء: ${fmtDate(d.expiry)}`)}><MessageCircle size={18}/></button>
+            <button title="إيميل" aria-label="إيميل" onClick={()=>location.href=`mailto:?subject=${encodeURIComponent(d.type)}&body=${encodeURIComponent(`${d.owner}\n${d.number||''}\n${fmtDate(d.expiry)}`)}`}><Mail size={18}/></button>
+            <button title="نسخ" aria-label="نسخ" onClick={()=>copy(`${d.type} — ${d.owner} — ${d.number||''} — ${fmtDate(d.expiry)}`)}><Copy size={18}/></button>
+            <button title="مشاركة" aria-label="مشاركة" onClick={()=>shareText(`${d.type} — ${d.owner} — ${d.number||''}`)}><Share2 size={18}/></button>
+            <button title="حذف" aria-label="حذف" onClick={()=>upd('docs',a=>a.filter(x=>x.id!==d.id))}><Trash2 size={18}/></button>
           </div></article>})}</div>}
       </Section>}
 
       {tab==='accounts'&&<Section title="الحسابات البنكية" action={()=>setSheet({kind:'account'})} actionLabel="حساب جديد">
-        {data.accounts.length===0?<Empty big text="ارفع صورة أو ملف الحساب بس، وأنا أستخرج الآيبان وأتعرف على البنك وأرتبه لك."/>:
+        {data.accounts.length===0?<Empty big text="ارفع صورة أو ملف الحساب بس، وأنا أستخرج الآيبان وأتعرف على البنك وأرتبه لك." cta="أضف حسابًا" onCta={()=>setSheet({kind:'account'})}/>:
         <div className="cards">{data.accounts.map(a=>{const bc=(bankFromIban(a.iban||'')||{}).color||'#123a7d';return <article className="card item bank-card" key={a.id} style={{'--bank':bc}}>
           <BankMark iban={a.iban} bank={a.bank}/>
           <div className="item-body"><b>{a.bank||'حساب بنكي'}</b><span>{a.owner}</span><span dir="ltr" className="num">{fmtIban(a.iban)}</span>{a.account&&<span dir="ltr" className="num">رقم الحساب: {a.account}</span>}</div>
           <div className="row-actions">
             <button className="btn small" onClick={()=>copy(a.iban.replace(/\s/g,''))}><Copy size={16}/> نسخ الآيبان</button>
-            <button title="واتساب" onClick={()=>wa(`${a.bank}\n${a.owner}\n${a.iban}`)}><MessageCircle size={18}/></button>
-            <button title="حذف" onClick={()=>upd('accounts',x=>x.filter(y=>y.id!==a.id))}><Trash2 size={18}/></button>
+            <button title="واتساب" aria-label="واتساب" onClick={()=>wa(`${a.bank}\n${a.owner}\n${a.iban}`)}><MessageCircle size={18}/></button>
+            <button title="حذف" aria-label="حذف" onClick={()=>upd('accounts',x=>x.filter(y=>y.id!==a.id))}><Trash2 size={18}/></button>
           </div></article>})}</div>}
       </Section>}
 
@@ -347,17 +378,20 @@ export default function App(){
       {tab==='goals'&&<Goals data={data} upd={upd} setSheet={setSheet}/>}
       {tab==='vault'&&<Vault data={data} upd={upd} setSheet={setSheet} copy={copy} wa={wa}/>}
       {tab==='cv'&&<CV data={data} upd={upd} setSheet={setSheet} copy={copy} wa={wa} notify={notify}/>}
+      {tab==='security'&&<SecuritySection data={data} notify={notify} lock={appLock.lock} setTab={setTab}/>}
       {tab==='sync'&&<SyncSection data={data} meta={meta} applyMerged={applyMerged} notify={notify} copy={copy} syncStatus={syncStatus}/>}
     </main>
 
-    <nav className="tabbar"><span className="tab-ind" style={{transform:`translateX(${-(Math.max(0,mobileTabs.findIndex(t=>t[0]===tab||(t[0]==='more'&&!mobileTabs.some(x=>x[0]===tab)))))*100}%)`}}/>{mobileTabs.map(([id,label,Icon])=><button key={id} className={tab===id||(id==='more'&&!mobileTabs.some(t=>t[0]===tab))?'on':''} onClick={()=>setTab(id)}><Icon size={21}/><span>{label}</span></button>)}</nav>
+    <nav className="tabbar" aria-label="التنقل الرئيسي"><span className="tab-ind" style={{transform:`translateX(${-(Math.max(0,mobileTabs.findIndex(t=>t[0]===tab||(t[0]==='more'&&!mobileTabs.some(x=>x[0]===tab)))))*100}%)`}}/>{mobileTabs.map(([id,label,Icon])=><button key={id} className={tab===id||(id==='more'&&!mobileTabs.some(t=>t[0]===tab))?'on':''} onClick={()=>setTab(id)}><Icon size={21}/><span>{label}</span></button>)}</nav>
 
     {sheet&&<Sheet sheet={sheet} close={()=>setSheet(null)} upd={upd} notify={notify} setData={setData}/>}
-    {toast&&<div className="toast">{toast}</div>}
+    {toast&&<div className="toast" role="status" aria-live="polite"><span>{toast.text}</span>{toast.action&&<button onClick={toast.action.run}>{toast.action.label}</button>}</div>}
+    {appLock.locked&&<LockScreen onUnlock={appLock.unlock}/>}
   </div>;
 }
 
-function Empty({text,big}){return <div className={'empty'+(big?' big':'')}><Sparkles size={big?30:20}/><p>{text}</p></div>}
+function Empty({text,big,cta,onCta}){return <div className={'empty'+(big?' big':'')}><Sparkles size={big?30:20}/><p>{text}</p>{cta&&<button className="btn small" onClick={onCta}><Plus size={15}/> {cta}</button>}</div>}
+function Ring({pct}){const r=15,c=2*Math.PI*r;return <svg className="ring" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r={r} className="ring-bg"/><circle cx="20" cy="20" r={r} className="ring-fg" strokeDasharray={c} strokeDashoffset={c*(1-pct)} transform="rotate(-90 20 20)"/><text x="20" y="25" textAnchor="middle">{Math.round(pct*100)}</text></svg>}
 function Section({title,action,actionLabel,children}){return <section><div className="sec-head"><h1>{title}</h1>{action&&<button className="btn" onClick={action}><Plus size={17}/> {actionLabel}</button>}</div>{children}</section>}
 function CheckRow({item,done,onToggle,sub}){return <button className={'checkrow'+(done?' done':'')} onClick={onToggle}><span className="box">{done&&<Check size={15}/>}</span><span>{item.title}{sub&&<small>{sub}</small>}</span></button>}
 
@@ -372,8 +406,8 @@ function CountdownCard({c,onEdit,onDelete}){
   const units=[[d,'يوم'],[h,'ساعة'],[mi,'دقيقة'],[s,'ثانية']];
   return <article className="card countdown">
     <div className="cd-head"><b><Clock size={20}/> {c.title}</b>
-      <span className="row-actions"><button title="تعديل" onClick={onEdit}><Sparkles size={16}/></button>
-      <button title="حذف" onClick={onDelete}><Trash2 size={16}/></button></span></div>
+      <span className="row-actions"><button title="تعديل" aria-label="تعديل" onClick={onEdit}><Sparkles size={16}/></button>
+      <button title="حذف" aria-label="حذف" onClick={onDelete}><Trash2 size={16}/></button></span></div>
     <span className="cd-date">{fmtDate(c.date)}{c.time?` · ${c.time}`:''}</span>
     {past?<p className="cd-past">حان الموعد</p>:
     <div className="cd-units">{units.map(([v,l])=><div key={l} className="cd-unit"><b>{v}</b><span>{l}</span></div>)}</div>}
@@ -414,9 +448,9 @@ function Social({data,upd,copy,wa,notify}){
           </div>
           <div className="row-actions">
             {v&&<><a className="btn small" href={url} target="_blank" rel="noreferrer"><ExternalLink size={15}/> فتح</a>
-            <button title="نسخ الرابط" onClick={()=>copy(url)}><Copy size={18}/></button>
-            <button title="مشاركة واتساب" onClick={()=>wa(`${x.label}: ${url}`)}><MessageCircle size={18}/></button>
-            <button title="رمز QR" onClick={()=>setQr(qr===x.k?null:x.k)}><QrCode size={18}/></button></>}
+            <button title="نسخ الرابط" aria-label="نسخ الرابط" onClick={()=>copy(url)}><Copy size={18}/></button>
+            <button title="مشاركة واتساب" aria-label="مشاركة واتساب" onClick={()=>wa(`${x.label}: ${url}`)}><MessageCircle size={18}/></button>
+            <button title="رمز QR" aria-label="رمز QR" onClick={()=>setQr(qr===x.k?null:x.k)}><QrCode size={18}/></button></>}
           </div>
           {qr===x.k&&v&&<div className="qr-box">
             <img alt="QR" src={`https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=10&color=0a1f44&data=${encodeURIComponent(url)}`}/>
@@ -433,7 +467,7 @@ function Places({data,upd,setSheet}){
   const list=data.places.filter(p=>f==='الكل'||p.country===f);
   return <Section title="الأماكن المفضلة" action={()=>setSheet({kind:'place'})} actionLabel="مكان جديد">
     {countries.length>1&&<div className="chips">{countries.map(c=><button key={c} className={f===c?'chip on':'chip'} onClick={()=>setF(c)}>{c}</button>)}</div>}
-    {list.length===0?<Empty big text="الصق رابط أي مكان، وأنا أعبّي اسمه ودولته ومدينته وتصنيفه تلقائيًا."/>:
+    {list.length===0?<Empty big text="الصق رابط أي مكان، وأنا أعبّي اسمه ودولته ومدينته وتصنيفه تلقائيًا." cta="أضف مكانًا" onCta={()=>setSheet({kind:'place'})}/>:
     <div className="cards">{list.map(p=><article className="card item" key={p.id}>
       <div className="avatar"><MapPin/></div>
       <div className="item-body"><b>{p.name}</b><span>{p.category} · {[p.area,p.city,p.country].filter(Boolean).join('، ')}</span>{p.notes&&<span>{p.notes}</span>}</div>
@@ -458,10 +492,10 @@ function Shifts({data,upd,setSheet,notify}){
           <button className="icon" onClick={()=>setMonth(new Date(y,m+1,1))}><ChevronLeft/></button></div>
         <div className="cal dow">{['أحد','اثنين','ثلاثاء','أربعاء','خميس','جمعة','سبت'].map(d=><span key={d}>{d}</span>)}</div>
         <div className="cal">{cells.map((d,i)=><div key={i} className={'cell'+(d&&`${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`===todayStr()?' today':'')}>
-          {d&&<><b>{d}</b>{shiftOn(d).map(s=><span className="shift-tag" key={s.id}>{s.title}</span>)}</>}</div>)}</div>
+          {d&&<><b>{d}</b>{shiftOn(d).map(s=><span className="shift-tag" key={s.id}><bdi dir="auto">{s.title}</bdi></span>)}</>}</div>)}</div>
       </div>
       {data.shifts.filter(s=>s.date>=todayStr()).sort((a,b)=>a.date.localeCompare(b.date)).slice(0,10).map(s=>
-        <div className="card line" key={s.id}><div className="grow"><b>{s.title}</b><small>{fmtDate(s.date)} {s.time||''}</small></div>
+        <div className="card line" key={s.id}><div className="grow"><b><bdi dir="auto">{s.title}</bdi></b><small>{fmtDate(s.date)} <bdi dir="auto">{s.time||''}</bdi></small></div>
         <button className="icon" onClick={()=>upd('shifts',a=>a.filter(x=>x.id!==s.id))}><Trash2 size={17}/></button></div>)}
     </Section>
     <Section title="صورة جدول المناوبات">
@@ -528,6 +562,13 @@ function Sheet({sheet,close,upd,notify}){
   const[busy,setBusy]=useState('');
   const[extractInfo,setExtractInfo]=useState(null);
   const set=(k,v)=>setF(s=>({...s,[k]:v}));
+  const sheetRef=useRef(null);
+  useEffect(()=>{
+    const prev=document.activeElement;document.body.style.overflow='hidden';
+    const onKey=e=>{if(e.key==='Escape')close()};window.addEventListener('keydown',onKey);
+    const t=setTimeout(()=>sheetRef.current?.querySelector('input:not([type=file]):not([type=range]),textarea,select')?.focus({preventScroll:true}),350);
+    return()=>{window.removeEventListener('keydown',onKey);clearTimeout(t);document.body.style.overflow='';prev?.focus?.()};
+  },[]);
   const titles={doc:'وثيقة جديدة',account:'حساب بنكي جديد',place:'مكان مفضل',task:'مهمة جديدة',routine:'خطوة روتين',shift:'مناوبة جديدة',countdown:sheet.item?'تعديل المناسبة':'مناسبة جديدة',trip:sheet.item?'تعديل الرحلة':'رحلة جديدة',car:sheet.item?'تعديل السيارة':'سيارة جديدة',goal:sheet.item?'تعديل الهدف':'هدف جديد',vault:'ملف جديد للخزنة',cvEntry:sheet.item?'تعديل إدخال CV':'إدخال جديد في CV',cvCert:'إضافة شهادة / مؤتمر للـCV'};
 
   const onDocFile=async file=>{
@@ -643,8 +684,8 @@ function Sheet({sheet,close,upd,notify}){
 
   const F=({k,label,...p})=><label className="field"><span>{label}</span><input value={f[k]||''} onChange={e=>set(k,e.target.value)} {...p}/></label>;
 
-  return <div className="overlay" onClick={close}><div className="sheet" onClick={e=>e.stopPropagation()}>
-    <div className="grab"/><div className="sheet-head"><h2>{titles[sheet.kind]}</h2><button className="icon" onClick={close}><X/></button></div>
+  return <div className="overlay" onClick={close}><div className="sheet" ref={sheetRef} role="dialog" aria-modal="true" aria-label={titles[sheet.kind]} onClick={e=>e.stopPropagation()}>
+    <div className="grab"/><div className="sheet-head"><h2>{titles[sheet.kind]}</h2><button className="icon" onClick={close} aria-label="إغلاق"><X/></button></div>
 
     {extractInfo&&<p className={'extract-info '+(extractInfo.level==='عالية'?'ok':extractInfo.level==='متوسطة'?'mid':'low')}><b>{confidenceLabel(extractInfo.level,extractInfo.ocr)}</b>{extractInfo.text&&<span>{extractInfo.text}</span>}<span>راجع كل خانة قبل الحفظ، وما لم أتأكد منه تركته فارغًا.</span></p>}
     {sheet.kind==='doc'&&<>

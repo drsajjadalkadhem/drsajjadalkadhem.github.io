@@ -204,14 +204,14 @@ export function SyncSection({data,meta,applyMerged,notify,copy,syncStatus}){
       if(navigator.canShare?.({files:[file]}))await navigator.share({files:[file],title:'نسخة يومي المشفرة'});
       else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();
         setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
-      notify('تم إنشاء النسخة المشفرة');
+      localStorage.setItem('yawmi-last-backup',String(Date.now()));notify('تم إنشاء النسخة المشفرة');
     }catch(e){if(e.name!=='AbortError')notify(e.message||'تعذر التصدير')}
     setBusy('');
   };
   const exportCode=async()=>{
     if(!requirePass())return;setBusy('أجهّز الكود…');
     try{const pkg=await encryptPayload(payload(),pass);
-      setCodeOut(btoa(JSON.stringify(pkg)));notify('الكود جاهز: انسخه والصقه في الجهاز الثاني');
+      setCodeOut(btoa(JSON.stringify(pkg)));localStorage.setItem('yawmi-last-backup',String(Date.now()));notify('الكود جاهز: انسخه والصقه في الجهاز الثاني');
     }catch(e){notify(e.message||'تعذر تجهيز الكود')}
     setBusy('');
   };

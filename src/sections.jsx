@@ -1,11 +1,11 @@
 import React,{useMemo,useState} from 'react';
-import {Plus,Copy,Share2,Trash2,Check,ExternalLink,Mail,MessageCircle,QrCode,Plane,Car,Target,Archive,GraduationCap,Users,IdCard,Search,Printer,Download,FileText,ImagePlus,CalendarDays,MapPin,Landmark,Home,FileBadge,Award,BookOpen,Briefcase,Stethoscope,Clock,Wrench,RefreshCw} from './icons.jsx';
+import {Lock,Plus,Copy,Share2,Trash2,Check,ExternalLink,Mail,MessageCircle,QrCode,Plane,Car,Target,Archive,GraduationCap,Users,IdCard,Search,Printer,Download,FileText,ImagePlus,CalendarDays,MapPin,Landmark,Home,FileBadge,Award,BookOpen,Briefcase,Stethoscope,Clock,Wrench,RefreshCw} from './icons.jsx';
 
 export const fmtGreg=d=>new Intl.DateTimeFormat('ar-SA-u-ca-gregory',{day:'numeric',month:'long',year:'numeric'}).format(d);
 export const fmtHijri=d=>new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura',{day:'numeric',month:'long',year:'numeric'}).format(d);
 export const fmtDate=s=>{if(!s)return'—';const d=new Date(s+'T00:00:00');return`${fmtGreg(d)} · ${fmtHijri(d)}`};
 export const daysLeft=d=>d?Math.ceil((new Date(d+'T00:00:00')-new Date(new Date().toISOString().slice(0,10)+'T00:00:00'))/864e5):null;
-export function Empty({text,big}){return <div className={'empty'+(big?' big':'')}><p>{text}</p></div>}
+export function Empty({text,big,cta,onCta}){return <div className={'empty'+(big?' big':'')}><p>{text}</p>{cta&&<button className="btn small" onClick={onCta}><Plus size={15}/> {cta}</button>}</div>}
 export function Section({title,action,actionLabel,children}){return <section><div className="sec-head"><h1>{title}</h1>{action&&<button className="btn" onClick={action}><Plus size={17}/> {actionLabel}</button>}</div>{children}</section>}
 const expiryBadge=(label,date)=>{const n=daysLeft(date);if(n===null)return null;
   return <span className={'badge '+(n<0?'red':n<=30?'amber':'green')}>{label}: {n<0?`منتهي منذ ${-n} يوم`:`باقي ${n} يوم`} · {fmtDate(date)}</span>};
@@ -53,7 +53,7 @@ export function ProfileCard({data,copy,wa,notify}){
 export function Trips({data,upd,setSheet,copy,wa}){
   const trips=[...(data.trips||[])].sort((a,b)=>(a.from||'9999').localeCompare(b.from||'9999'));
   return <Section title="محفظة السفر" action={()=>setSheet({kind:'trip'})} actionLabel="رحلة جديدة">
-    {trips.length===0?<Empty big text="أضف رحلتك القادمة: الوجهة والتواريخ والحجوزات والتذاكر والفندق، وسيظهر العدّ التنازلي لها تلقائيًا."/>:
+    {trips.length===0?<Empty big text="أضف رحلتك القادمة: الوجهة والتواريخ والحجوزات والتذاكر والفندق، وسيظهر العدّ التنازلي لها تلقائيًا." cta="أضف رحلة" onCta={()=>setSheet({kind:'trip'})}/>:
     <div className="cards">{trips.map(t=>{const n=daysLeft(t.from);return <article className="card item trip" key={t.id}>
       {t.img?<img className="doc-img" src={t.img} alt=""/>:<div className="avatar"><Plane/></div>}
       <div className="item-body"><b>{t.title}</b>
@@ -67,9 +67,9 @@ export function Trips({data,upd,setSheet,copy,wa}){
           <span key={i} className="file-chip"><FileText size={14}/> {f.name}</span>)}</div>}
       </div>
       <div className="row-actions">
-        <button title="واتساب" onClick={()=>wa(`${t.title}\n${fmtDate(t.from)}${t.flight?'\n'+t.flight:''}${t.hotel?'\nالفندق: '+t.hotel:''}${t.booking?'\nرقم الحجز: '+t.booking:''}`)}><MessageCircle size={18}/></button>
-        <button title="تعديل" onClick={()=>setSheet({kind:'trip',item:t})}><FileText size={18}/></button>
-        <button title="حذف" onClick={()=>upd('trips',a=>a.filter(x=>x.id!==t.id))}><Trash2 size={18}/></button>
+        <button title="واتساب" aria-label="واتساب" onClick={()=>wa(`${t.title}\n${fmtDate(t.from)}${t.flight?'\n'+t.flight:''}${t.hotel?'\nالفندق: '+t.hotel:''}${t.booking?'\nرقم الحجز: '+t.booking:''}`)}><MessageCircle size={18}/></button>
+        <button title="تعديل" aria-label="تعديل" onClick={()=>setSheet({kind:'trip',item:t})}><FileText size={18}/></button>
+        <button title="حذف" aria-label="حذف" onClick={()=>upd('trips',a=>a.filter(x=>x.id!==t.id))}><Trash2 size={18}/></button>
       </div></article>})}</div>}
   </Section>;
 }
@@ -86,9 +86,9 @@ export function Family({data,upd,setSheet,copy,wa,shareText}){
         {d.number&&<span dir="ltr" className="num">{d.number}</span>}
         {d.expiry&&expiryBadge('الانتهاء',d.expiry)}</div>
       <div className="row-actions">
-        <button title="واتساب" onClick={()=>wa(`${d.type} — ${d.owner}\nالرقم: ${d.number||''}\nالانتهاء: ${fmtDate(d.expiry)}`)}><MessageCircle size={18}/></button>
-        <button title="إيميل" onClick={()=>location.href=`mailto:?subject=${encodeURIComponent(d.type)}&body=${encodeURIComponent(`${d.owner}\n${d.number||''}\n${fmtDate(d.expiry)}`)}`}><Mail size={18}/></button>
-        <button title="نسخ" onClick={()=>copy(`${d.type} — ${d.owner} — ${d.number||''}`)}><Copy size={18}/></button>
+        <button title="واتساب" aria-label="واتساب" onClick={()=>wa(`${d.type} — ${d.owner}\nالرقم: ${d.number||''}\nالانتهاء: ${fmtDate(d.expiry)}`)}><MessageCircle size={18}/></button>
+        <button title="إيميل" aria-label="إيميل" onClick={()=>location.href=`mailto:?subject=${encodeURIComponent(d.type)}&body=${encodeURIComponent(`${d.owner}\n${d.number||''}\n${fmtDate(d.expiry)}`)}`}><Mail size={18}/></button>
+        <button title="نسخ" aria-label="نسخ" onClick={()=>copy(`${d.type} — ${d.owner} — ${d.number||''}`)}><Copy size={18}/></button>
         {d.img&&<a className="btn small" href={d.img} download={`${d.type}-${d.owner||''}.jpg`}><Download size={15}/> الصورة</a>}
       </div></article>})}</div>}
   </Section>;
@@ -98,7 +98,7 @@ export function Family({data,upd,setSheet,copy,wa,shareText}){
 export function Cars({data,upd,setSheet,wa}){
   const cars=data.cars||[];
   return <Section title="سجل السيارات" action={()=>setSheet({kind:'car'})} actionLabel="سيارة جديدة">
-    {cars.length===0?<Empty big text="أضف كل سيارة: الاستمارة والتأمين وتواريخ انتهائها وموعد الصيانة، وسأنبهك قبل انتهاء أي منها."/>:
+    {cars.length===0?<Empty big text="أضف كل سيارة: الاستمارة والتأمين وتواريخ انتهائها وموعد الصيانة، وسأنبهك قبل انتهاء أي منها." cta="أضف سيارة" onCta={()=>setSheet({kind:'car'})}/>:
     <div className="cards">{cars.map(c=><article className="card item" key={c.id}>
       {c.img?<img className="doc-img" src={c.img} alt=""/>:<div className="avatar"><Car/></div>}
       <div className="item-body"><b>{c.name}</b>
@@ -110,8 +110,8 @@ export function Cars({data,upd,setSheet,wa}){
         {c.notes&&<span>{c.notes}</span>}
       </div>
       <div className="row-actions">
-        <button title="تعديل" onClick={()=>setSheet({kind:'car',item:c})}><FileText size={18}/></button>
-        <button title="حذف" onClick={()=>upd('cars',a=>a.filter(x=>x.id!==c.id))}><Trash2 size={18}/></button>
+        <button title="تعديل" aria-label="تعديل" onClick={()=>setSheet({kind:'car',item:c})}><FileText size={18}/></button>
+        <button title="حذف" aria-label="حذف" onClick={()=>upd('cars',a=>a.filter(x=>x.id!==c.id))}><Trash2 size={18}/></button>
       </div></article>)}</div>}
   </Section>;
 }
@@ -120,11 +120,11 @@ export function Cars({data,upd,setSheet,wa}){
 export function Goals({data,upd,setSheet}){
   const goals=data.goals||[];
   return <Section title="أهداف ومتابعة" action={()=>setSheet({kind:'goal'})} actionLabel="هدف جديد">
-    {goals.length===0?<Empty big text="أضف هدفًا صحيًا أو قراءة أو تصوير، وحرّك نسبة الإنجاز كل ما تقدمت."/>:
+    {goals.length===0?<Empty big text="أضف هدفًا صحيًا أو قراءة أو تصوير، وحرّك نسبة الإنجاز كل ما تقدمت." cta="أضف هدفًا" onCta={()=>setSheet({kind:'goal'})}/>:
     <div className="cards">{goals.map(g=><article className="card goal" key={g.id}>
       <div className="cd-head"><b><Target size={20}/> {g.title}</b>
-        <span className="row-actions"><button title="تعديل" onClick={()=>setSheet({kind:'goal',item:g})}><FileText size={16}/></button>
-        <button title="حذف" onClick={()=>upd('goals',a=>a.filter(x=>x.id!==g.id))}><Trash2 size={16}/></button></span></div>
+        <span className="row-actions"><button title="تعديل" aria-label="تعديل" onClick={()=>setSheet({kind:'goal',item:g})}><FileText size={16}/></button>
+        <button title="حذف" aria-label="حذف" onClick={()=>upd('goals',a=>a.filter(x=>x.id!==g.id))}><Trash2 size={16}/></button></span></div>
       {g.category&&<span className="badge green">{g.category}</span>}
       {g.deadline&&<span className="cd-date">الموعد المستهدف: {fmtDate(g.deadline)}{daysLeft(g.deadline)>=0?` · باقي ${daysLeft(g.deadline)} يوم`:''}</span>}
       <div className="progress"><div style={{width:(g.progress||0)+'%'}}/></div>
@@ -146,15 +146,15 @@ export function Vault({data,upd,setSheet,copy,wa}){
   return <Section title="خزنة الملفات" action={()=>setSheet({kind:'vault'})} actionLabel="ملف جديد">
     <div className="searchbar"><Search size={18}/><input placeholder="ابحث في ملفاتك وشهاداتك…" value={q} onChange={e=>setQ(e.target.value)}/></div>
     <div className="chips">{['الكل',...VAULT_CATS].map(c=><button key={c} className={cat===c?'chip on':'chip'} onClick={()=>setCat(c)}>{c}</button>)}</div>
-    {files.length===0?<Empty big text="ارفع شهاداتك وملفاتك المهمة مصنفة وقابلة للبحث. الشهادات والمؤتمرات هنا ترتبط بسيرتك الذاتية أيضًا."/>:
+    {files.length===0?<Empty big text="ارفع شهاداتك وملفاتك المهمة مصنفة وقابلة للبحث. الشهادات والمؤتمرات هنا ترتبط بسيرتك الذاتية أيضًا." cta="أضف ملفًا" onCta={()=>setSheet({kind:'vault'})}/>:
     <div className="cards">{files.map(f=><article className="card item" key={f.id}>
       {f.img?<img className="doc-img" src={f.img} alt=""/>:<div className="avatar"><Archive/></div>}
       <div className="item-body"><b>{f.title}</b><span>{f.category}{f.date?` · ${fmtDate(f.date)}`:''}</span>
         {f.fileName&&<span dir="ltr" className="num">{f.fileName}</span>}{f.notes&&<span>{f.notes}</span>}</div>
       <div className="row-actions">
         {(f.data||f.img)&&<a className="btn small" href={f.data||f.img} download={f.fileName||f.title}><Download size={15}/> تنزيل</a>}
-        <button title="واتساب" onClick={()=>wa(`${f.title} (${f.category})${f.date?' — '+fmtDate(f.date):''}`)}><MessageCircle size={18}/></button>
-        <button title="حذف" onClick={()=>upd('vault',a=>a.filter(x=>x.id!==f.id))}><Trash2 size={18}/></button>
+        <button title="واتساب" aria-label="واتساب" onClick={()=>wa(`${f.title} (${f.category})${f.date?' — '+fmtDate(f.date):''}`)}><MessageCircle size={18}/></button>
+        <button title="حذف" aria-label="حذف" onClick={()=>upd('vault',a=>a.filter(x=>x.id!==f.id))}><Trash2 size={18}/></button>
       </div></article>)}</div>}
   </Section>;
 }
@@ -323,6 +323,7 @@ export const MORE_ITEMS=[
  ['goals','أهداف ومتابعة','أهدافك ونسب إنجازها',Target],
  ['vault','خزنة الملفات','شهادات وملفات مصنفة وقابلة للبحث',Archive],
  ['sync','انقل بياناتي لجهاز ثاني','من الجوال للكمبيوتر أو العكس، بخطوات بسيطة',RefreshCw],
+ ['security','الأمان والتخزين','قفل التطبيق، مساحة التخزين، حماية بياناتك',Lock],
 ];
 export function More({setTab}){
   return <Section title="المزيد">
