@@ -2,12 +2,14 @@ import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {Home,FileText,Landmark,MapPin,CheckSquare,CalendarDays,Plus,Copy,Share2,Trash2,Check,Bell,Sunrise,CloudSun,ChevronRight,ChevronLeft,X,ImagePlus,ScanLine,ExternalLink,Mail,MessageCircle,Sparkles} from 'lucide-react';
 
 const KEY='yawmi-v1';
-const empty={docs:[],accounts:[],places:[],tasks:[],routine:[],shifts:[],scheduleImg:''};
+const empty={docs:[],accounts:[],places:[],tasks:[],routine:[],shifts:[],countdowns:[],scheduleImg:''};
 const load=()=>{try{return{...empty,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch{return empty}};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const todayStr=()=>new Date().toISOString().slice(0,10);
 const daysLeft=d=>d?Math.ceil((new Date(d+'T00:00:00')-new Date(todayStr()+'T00:00:00'))/864e5):null;
-const fmtDate=d=>d?new Intl.DateTimeFormat('ar-SA-u-ca-gregory',{day:'numeric',month:'long',year:'numeric'}).format(new Date(d+'T00:00:00')):'—';
+const fmtGreg=d=>new Intl.DateTimeFormat('ar-SA-u-ca-gregory',{day:'numeric',month:'long',year:'numeric'}).format(d);
+const fmtHijri=d=>new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura',{day:'numeric',month:'long',year:'numeric'}).format(d);
+const fmtDate=s=>{if(!s)return'—';const d=new Date(s+'T00:00:00');return`${fmtGreg(d)} · ${fmtHijri(d)}`};
 const docTypes=['هوية','استمارة سيارة','تأمين سيارة','كرت عائلة','هوية ابنة','صورة شخصية 4×6','جواز سفر','رخصة قيادة','أخرى'];
 const cats=['مطعم','قهوة','تسوق','طبيعة','ترفيه','إقامة','أخرى'];
 
@@ -135,7 +137,7 @@ export default function App(){
 
   const hour=new Date().getHours();
   const greeting=hour<12?'صباح الخير':hour<18?'نهارك سعيد':'مساء الخير';
-  const dateLine=new Intl.DateTimeFormat('ar-SA-u-ca-gregory',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(new Date());
+  const dateLine=`${new Intl.DateTimeFormat('ar-SA-u-ca-gregory',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(new Date())} · ${fmtHijri(new Date())}`;
   const todayTasks=data.tasks.filter(t=>!t.date||t.date===todayStr());
   const todayShift=data.shifts.find(s=>s.date===todayStr());
 
@@ -180,6 +182,16 @@ export default function App(){
               todayTasks.map(t=><CheckRow key={t.id} item={t} done={t.done} onToggle={()=>upd('tasks',a=>a.map(x=>x.id===t.id?{...x,done:!x.done}:x))}/>)}
           </section>
         </div>
+
+        <section>
+          <div className="sec-head"><h2 className="cd-title">⏳ العدّ التنازلي للمناسبات</h2>
+            <button className="btn small" onClick={()=>setSheet({kind:'countdown'})}><Plus size={15}/> مناسبة</button></div>
+          {(data.countdowns||[]).length===0?<div className="card"><Empty text="أضف مناسبة قادمة — سفر، عيد ميلاد، إجازة — وشاهد العدّ التنازلي الحي."/></div>:
+          <div className="cards">{[...data.countdowns].sort((a,b)=>a.date.localeCompare(b.date)).map(c=>
+            <CountdownCard key={c.id} c={c}
+              onEdit={()=>setSheet({kind:'countdown',item:c})}
+              onDelete={()=>upd('countdowns',a=>a.filter(x=>x.id!==c.id))}/>)}</div>}
+        </section>
 
         <section className="card">
           <h2>إجراءات سريعة</h2>
@@ -246,6 +258,25 @@ function Empty({text,big}){return <div className={'empty'+(big?' big':'')}><Spar
 function Section({title,action,actionLabel,children}){return <section><div className="sec-head"><h1>{title}</h1>{action&&<button className="btn" onClick={action}><Plus size={17}/> {actionLabel}</button>}</div>{children}</section>}
 function CheckRow({item,done,onToggle,sub}){return <button className={'checkrow'+(done?' done':'')} onClick={onToggle}><span className="box">{done&&<Check size={15}/>}</span><span>{item.title}{sub&&<small>{sub}</small>}</span></button>}
 
+function CountdownCard({c,onEdit,onDelete}){
+  const[,tick]=useState(0);
+  useEffect(()=>{const t=setInterval(()=>tick(x=>x+1),1000);return()=>clearInterval(t)},[]);
+  const target=new Date(`${c.date}T${c.time||'00:00'}:00`);
+  const diff=target-Date.now();
+  const past=diff<=0;
+  const abs=Math.abs(diff);
+  const d=Math.floor(abs/864e5),h=Math.floor(abs/36e5)%24,mi=Math.floor(abs/6e4)%60,s=Math.floor(abs/1e3)%60;
+  const units=[[d,'يوم'],[h,'ساعة'],[mi,'دقيقة'],[s,'ثانية']];
+  return <article className="card countdown">
+    <div className="cd-head"><b>{c.emoji||'🎉'} {c.title}</b>
+      <span className="row-actions"><button title="تعديل" onClick={onEdit}><Sparkles size={16}/></button>
+      <button title="حذف" onClick={onDelete}><Trash2 size={16}/></button></span></div>
+    <span className="cd-date">{fmtDate(c.date)}{c.time?` · ${c.time}`:''}</span>
+    {past?<p className="cd-past">🎊 حان الموعد!</p>:
+    <div className="cd-units">{units.map(([v,l])=><div key={l} className="cd-unit"><b>{v}</b><span>{l}</span></div>)}</div>}
+  </article>;
+}
+
 function Places({data,upd,setSheet}){
   const[f,setF]=useState('الكل');
   const countries=['الكل',...new Set(data.places.map(p=>p.country).filter(Boolean))];
@@ -273,7 +304,7 @@ function Shifts({data,upd,setSheet,notify}){
     <Section title="المناوبات" action={()=>setSheet({kind:'shift'})} actionLabel="مناوبة جديدة">
       <div className="card">
         <div className="cal-head"><button className="icon" onClick={()=>setMonth(new Date(y,m-1,1))}><ChevronRight/></button>
-          <b>{new Intl.DateTimeFormat('ar-SA-u-ca-gregory',{month:'long',year:'numeric'}).format(month)}</b>
+          <b>{new Intl.DateTimeFormat('ar-SA-u-ca-gregory',{month:'long',year:'numeric'}).format(month)}<small className="cal-hijri">{new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura',{month:'long',year:'numeric'}).format(month)} – {new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura',{month:'long',year:'numeric'}).format(new Date(y,m+1,0))}</small></b>
           <button className="icon" onClick={()=>setMonth(new Date(y,m+1,1))}><ChevronLeft/></button></div>
         <div className="cal dow">{['أحد','اثنين','ثلاثاء','أربعاء','خميس','جمعة','سبت'].map(d=><span key={d}>{d}</span>)}</div>
         <div className="cal">{cells.map((d,i)=><div key={i} className={'cell'+(d&&`${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`===todayStr()?' today':'')}>
@@ -330,10 +361,10 @@ function PlaceForm({f,set,setF,notify}){
 }
 
 function Sheet({sheet,close,upd,notify}){
-  const[f,setF]=useState({type:docTypes[0],category:cats[0],date:todayStr()});
+  const[f,setF]=useState({type:docTypes[0],category:cats[0],date:todayStr(),emoji:'🎉',...(sheet.item||{})});
   const[busy,setBusy]=useState('');
   const set=(k,v)=>setF(s=>({...s,[k]:v}));
-  const titles={doc:'وثيقة جديدة',account:'حساب بنكي جديد',place:'مكان مفضل',task:'مهمة جديدة',routine:'خطوة روتين',shift:'مناوبة جديدة'};
+  const titles={doc:'وثيقة جديدة',account:'حساب بنكي جديد',place:'مكان مفضل',task:'مهمة جديدة',routine:'خطوة روتين',shift:'مناوبة جديدة',countdown:sheet.item?'تعديل المناسبة':'مناسبة جديدة'};
 
   const onDocFile=async file=>{
     if(!file)return;
@@ -353,6 +384,9 @@ function Sheet({sheet,close,upd,notify}){
     if(sheet.kind==='task'){if(!f.title)return notify('عبّ عنوان المهمة');upd('tasks',a=>[{id,title:f.title,date:f.date,done:false},...a])}
     if(sheet.kind==='routine'){if(!f.title)return notify('عبّ الخطوة');upd('routine',a=>[...a,{id,title:f.title,doneDate:''}])}
     if(sheet.kind==='shift'){if(!f.title||!f.date)return notify('عبّ العنوان والتاريخ');upd('shifts',a=>[...a,{id,title:f.title,date:f.date,time:f.time||''}])}
+    if(sheet.kind==='countdown'){if(!f.title||!f.date)return notify('عبّ اسم المناسبة وتاريخها');
+      const item={id:sheet.item?sheet.item.id:id,title:f.title,date:f.date,time:f.time||'',emoji:f.emoji||'🎉'};
+      upd('countdowns',a=>sheet.item?a.map(x=>x.id===item.id?item:x):[...a,item])}
     notify('تم الحفظ ✓');close();
   };
 
@@ -374,6 +408,12 @@ function Sheet({sheet,close,upd,notify}){
     {sheet.kind==='place'&&<PlaceForm f={f} set={set} setF={setF} notify={notify}/>}
     {(sheet.kind==='task'||sheet.kind==='routine')&&<><F k="title" label={sheet.kind==='task'?'المهمة':'الخطوة'}/>{sheet.kind==='task'&&<F k="date" label="التاريخ" type="date"/>}</>}
     {sheet.kind==='shift'&&<><F k="title" label="المناوبة" placeholder="مثال: مناوبة PICU ليلية"/><F k="date" label="التاريخ" type="date"/><F k="time" label="الوقت" placeholder="مثال: 7م – 7ص"/></>}
+    {sheet.kind==='countdown'&&<><F k="title" label="المناسبة" placeholder="مثال: سفر موريشيوس، عيد ميلاد، إجازة"/>
+      <label className="field"><span>الأيقونة</span><select value={f.emoji} onChange={e=>set('emoji',e.target.value)}>
+        {['🎉','✈️','🎂','🌙','🏖️','🎓','💍','👶','🏠','⭐'].map(e=><option key={e}>{e}</option>)}</select></label>
+      <F k="date" label="التاريخ (ميلادي، ويظهر الهجري تلقائيًا)" type="date"/>
+      {f.date&&<p className="place-done">{fmtDate(f.date)}</p>}
+      <F k="time" label="الوقت (اختياري)" type="time"/></>}
 
     <button className="btn big" onClick={save} disabled={!!busy}>{busy||'حفظ'}</button>
   </div></div>;
