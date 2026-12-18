@@ -160,30 +160,94 @@ export function Vault({data,upd,setSheet,copy,wa}){
 }
 
 /* 7) السيرة الذاتية */
-export const CV_KINDS={education:'التعليم والزمالة',experience:'الخبرة العملية',certificate:'الشهادات والدورات',conference:'المؤتمرات والملتقيات',publication:'الأبحاث والمنشورات',skill:'المهارات'};
-const KIND_ICON={education:GraduationCap,experience:Briefcase,certificate:Award,conference:Users,publication:BookOpen,skill:Stethoscope};
+export const CV_KINDS={education:'التعليم والتدريب',leadership:'القيادة واللجان',teaching:'التدريس والأنشطة الأكاديمية',qi:'تحسين الجودة',publication:'الأبحاث والمنشورات',certificate:'الدورات وورش العمل',conference:'المؤتمرات والملتقيات',experience:'الخبرة العملية',skill:'المهارات'};
+const KIND_ICON={education:GraduationCap,leadership:Users,teaching:BookOpen,qi:Target,publication:BookOpen,certificate:Award,conference:Users,experience:Briefcase,skill:Stethoscope};
+const E=(id,kind,title,org,dateLabel,desc='',extra={})=>({id,kind,title,org,dateLabel,desc,date:'',end:'',...extra});
 export const CV_SEED={
- name:'Dr. Sajjad Al Kadhem',title:'Pediatric Intensivist',
- summary:'Pediatric intensivist with Saudi Board Fellowship in Pediatric Intensive Care. Interested in physiology-based critical care, PCICU, ECMO, and medical education for clinicians and parents.',
- email:'sadaoy.15@gmail.com',phone:'',location:'Al-Ahsa, Saudi Arabia',
+ version:2,
+ name:'SAJJAD MOHAMMED ALKADHEM',
+ title:'Consultant Pediatrician | Pediatric Intensive Care Fellow',
+ credentials:'MBBS • Saudi Board of Pediatrics | PICU Fellowship completion: January 2027 (expected)',
+ summary:'Consultant Pediatrician (Saudi Board of Pediatrics) in the final year of the Saudi Board Pediatric Intensive Care Fellowship, with training at King Fahad Medical City (Riyadh) and Almoosa Specialist Hospital (Al Ahsa). Former Chief PICU Fellow with hands-on experience in advanced airway management, ultrasound-guided vascular access, VV and VA ECMO, point-of-care ultrasound and continuous kidney replacement therapy. Active in simulation-based teaching, quality improvement and clinical research, with 13 peer-reviewed publications.',
+ interests:'Pediatric cardiac intensive care • Extracorporeal life support • Mechanical ventilation • Point-of-care ultrasound • Continuous kidney replacement therapy • Simulation-based education • Patient safety and quality improvement',
+ languages:'Arabic, English',
+ competencies:'Advanced pediatric airway management\nVV and VA ECMO\nUltrasound-guided central, arterial and dialysis access\nPoint-of-care ultrasound: vascular, cardiac and lung\nThoracic procedures: chest drains, needle decompression\nContinuous kidney replacement therapy (CKRT)\nInvasive hemodynamic monitoring\nSimulation-based education, QI and patient safety',
+ email:'sajjad.alkadhem@gmail.com',phone:'+966 54 577 7608',location:'Al Ahsa, Saudi Arabia',
  entries:[
-  {id:'seed1',kind:'education',title:'Saudi Board Fellowship in Pediatric Intensive Care',org:'Saudi Commission for Health Specialties (SCFHS)',date:'',desc:''},
-  {id:'seed2',kind:'education',title:'Saudi Board of Pediatrics',org:'Saudi Commission for Health Specialties (SCFHS)',date:'',desc:''},
-  {id:'seed3',kind:'education',title:'MBBS in Medicine & Surgery',org:'University of Dammam',date:'',desc:''},
+  E('cv-edu-1','education','Saudi Board Fellowship in Pediatric Intensive Care','','2023 – January 2027 (expected)','Almoosa Specialist Hospital, Al Ahsa, Saudi Arabia — Jan 2026 – Present\nKing Fahad Medical City, Riyadh, Saudi Arabia — 2023 – Dec 2025'),
+  E('cv-edu-2','education','Saudi Board of Pediatrics Residency Program','Maternity and Children\'s Hospital, Al Ahsa, Saudi Arabia','2019 – 2023'),
+  E('cv-edu-3','education','Rotating Medical Internship','Imam Abdulrahman Bin Faisal University, Dammam, Saudi Arabia','2019 – 2020'),
+  E('cv-edu-4','education','Bachelor of Medicine and Bachelor of Surgery (MBBS)','Imam Abdulrahman Bin Faisal University, Dammam, Saudi Arabia','2012 – 2018'),
+
+  E('cv-lead-1','leadership','Chief Pediatric Intensive Care Fellow','King Fahad Medical City, Riyadh, Saudi Arabia','2024 – 2025','Coordinated fellow schedules and duties, and served as a link between fellows and the program leadership.\nSupported multidisciplinary clinical operations and contributed to the unit’s teaching and quality-improvement activities.'),
+  E('cv-lead-2','leadership','Member, PICU Fellowship Scientific and Training Committee','King Fahad Medical City, Riyadh, Saudi Arabia','2024 – 2025'),
+  E('cv-lead-3','leadership','Member, PICU Morbidity and Mortality Committee','King Fahad Medical City, Riyadh, Saudi Arabia','2023 – 2025'),
+  E('cv-lead-4','leadership','Deputy Chief Resident, Pediatrics','Maternity and Children\'s Hospital, Al Ahsa, Saudi Arabia','2020 – 2022'),
+  E('cv-lead-5','leadership','Intern Coordinator','King Fahad Hospital of the University, Al Khobar, Saudi Arabia','2018'),
+
+  E('cv-teach-1','teaching','Examiner, Comprehensive Pediatric OSCE Course','Iman\'z Academy','Nov 2026'),
+  E('cv-teach-2','teaching','Course Instructor, Pediatric Resident (R1) Simulation Course','King Fahad Medical City, Riyadh, Saudi Arabia','2023 – 2025'),
+  E('cv-teach-3','teaching','Moderator, First Neonatal and Pediatric ECMO Symposium','Academic and Training Affairs, King Fahad Medical City, Riyadh, Saudi Arabia',''),
+  E('cv-teach-4','teaching','Poster Presenter, 11th Annual SWAAC ELSO Conference','Extracorporeal Life Support Organization, Abu Dhabi, United Arab Emirates',''),
+
+  E('cv-qi-1','qi','PARDS Policy and Procedure Update','King Fahad Medical City, Riyadh, Saudi Arabia','2023 – 2025','Wrote the proposal and manuscript for an institutional update to the diagnosis and management protocol for pediatric acute respiratory distress syndrome (PARDS).'),
+  E('cv-qi-2','qi','Restoring the Day–Night Cycle in the PICU','King Fahad Medical City, Riyadh, Saudi Arabia','2023 – 2025','Quality-improvement initiative targeting the environmental and care-process causes of circadian disruption in critically ill children.'),
+
+  E('cv-pub-1','publication','Hyperosmolar hyperglycemic state as the initial presentation of type 1 diabetes mellitus in an adolescent: a case report','Cureus. 2026;18(9):e116797','2026','',{doi:'10.7759/cureus.116797'}),
+  E('cv-pub-2','publication','A diagnostic challenge: necrotizing retropharyngeal lymphadenitis with microbiologically supported multifocal Pseudomonas aeruginosa infection and a tularemia-like presentation','Cureus. 2026;18(8):e115453','2026','',{doi:'10.7759/cureus.115453'}),
+  E('cv-pub-3','publication','Severe pediatric diabetic ketoacidosis complicated by dialysis-requiring acute tubular injury in a child newly diagnosed with type 1 diabetes mellitus: a case report','Reports. 2026;9(3):283','2026','',{doi:'10.3390/reports9030283'}),
+  E('cv-pub-4','publication','Impact of early versus delayed intravenous magnesium sulfate on clinical outcomes in pediatric severe asthma: a retrospective cohort study','Front Disaster Emerg Med. 2025;3:1689282','2025','',{doi:'10.3389/femer.2025.1689282'}),
+  E('cv-pub-5','publication','Extracorporeal membrane oxygenation as a bridge to recovery in children with severe necrotizing pneumonia: case report','Cureus. 2025;17(6):e85593','2025','',{doi:'10.7759/cureus.85593'}),
+  E('cv-pub-6','publication','Critical care dilemma: complex congenital pulmonary airway malformation with pulmonary hypertension in a neonate','Cureus. 2025;17(6):e85279','2025','',{doi:'10.7759/cureus.85279'}),
+  E('cv-pub-7','publication','Mycoplasma pneumoniae-triggered Guillain-Barré syndrome in children: two case reports of different ICU presentations','Cureus. 2024;16(11):e74492','2024','',{doi:'10.7759/cureus.74492'}),
+  E('cv-pub-8','publication','Foreign body ingestion: a common presentation among the pediatric age group in the city of Al Ahsa, Eastern Province, Saudi Arabia','Cureus. 2022;14(11):e31494','2022','',{doi:'10.7759/cureus.31494'}),
+  E('cv-pub-9','publication','Kawasaki disease shock syndrome in the Eastern Region of Saudi Arabia: case series','Cureus. 2021;13(5):e14961','2021','',{doi:'10.7759/cureus.14961'}),
+  E('cv-pub-10','publication','The association between admission sources and outcomes at a pediatric intensive care unit in Al-Ahsa, Saudi Arabia: a retrospective cohort study','Cureus. 2020;12(11):e11356','2020','',{doi:'10.7759/cureus.11356'}),
+  E('cv-pub-11','publication','Multisystem inflammatory syndrome in children, the real disease of COVID-19 in pediatrics: a multicenter case series from Al-Ahsa, Saudi Arabia','Cureus. 2020;12(10):e11064','2020','',{doi:'10.7759/cureus.11064'}),
+  E('cv-pub-12','publication','Multisystem inflammatory syndrome in children temporally related to COVID-19: a case report from Saudi Arabia','Cureus. 2020;12(9):e10589','2020','',{doi:'10.7759/cureus.10589'}),
+  E('cv-pub-13','publication','Giant mediastinal lymphatic malformation in a neonate treated with sclerotherapy injection: a case report and review of the literature','J Pediatr Surg Case Rep. 2019','2019','',{doi:'10.1016/j.epsc.2018.12.025'}),
+
+  E('cv-course-1','certificate','Advanced Pediatric ECMO Simulation Course','CRESENT Clinical Simulation Department, King Fahad Medical City, Riyadh','2025'),
+  E('cv-course-2','certificate','Pediatric Cardiac Critical Care Boot Camp','Riyadh Clinical Simulation Center, KSAU-HS, Riyadh','2024'),
+  E('cv-course-3','certificate','Pediatric and Neonatal Critical Care Ultrasound Course','Riyadh Clinical Simulation Center, KSAU-HS, Riyadh','2024'),
+  E('cv-course-4','certificate','Pediatric and Neonatal Mechanical Ventilation','Maternity and Children\'s Hospital, Al Ahsa','2023'),
+  E('cv-course-5','certificate','Al Ahsa Bleeding Disorders in Infants and Children Symposium','Maternity and Children\'s Hospital, Al Ahsa','2023'),
+  E('cv-course-6','certificate','11th Neonatology Conference in Al Ahsa','Maternity and Children\'s Hospital, Al Ahsa','2023'),
+  E('cv-course-7','certificate','6th Al Ahsa Symposium on Recent Advances in Pediatrics','Maternity and Children\'s Hospital, Al Ahsa','2023'),
+  E('cv-course-8','certificate','Hot Topics in Pediatrics','Maternity and Children\'s Hospital, Al Ahsa','2022'),
+  E('cv-course-9','certificate','Conscious Sedation Course','Maternity and Children\'s Hospital, Al Ahsa','2022'),
+  E('cv-course-10','certificate','Intensive Pediatric Simulation Course for R1','CRESENT, King Fahad Medical City, Riyadh',''),
+  E('cv-course-11','certificate','Focused Assessment with Sonography for Trauma (FAST) Workshop','King Fahad Hospital of the University, Al Khobar',''),
+  E('cv-course-12','certificate','ECG: The Easy Way','King Fahad Specialist Hospital, Dammam',''),
  ]};
 
+const OLD_SEED_IDS=new Set(['seed1','seed2','seed3']);
+export function mergeCV(saved){
+  if(!saved)return CV_SEED;
+  if(saved.version>=2)return {...CV_SEED,...saved,entries:saved.entries||CV_SEED.entries};
+  const custom=(saved.entries||[]).filter(e=>!OLD_SEED_IDS.has(e.id));
+  const seedIds=new Set(CV_SEED.entries.map(e=>e.id));
+  return {...CV_SEED,entries:[...custom.filter(e=>!seedIds.has(e.id)),...CV_SEED.entries]};
+}
+const entryDate=e=>e.dateLabel||(e.date?fmtDate(e.date):'')+(e.end?` ← ${fmtDate(e.end)}`:'');
+const sortedEntries=(entries,kind)=>entries.filter(e=>e.kind===kind)
+  .sort((a,b)=>((b.date||'').localeCompare(a.date||''))||((a.sortOrder??999)-(b.sortOrder??999)));
+CV_SEED.entries.forEach((e,i)=>e.sortOrder=i);
+
 export function CV({data,upd,setSheet,copy,wa,notify}){
-  const cv=data.cv||CV_SEED;
+  const cv=mergeCV(data.cv);
   const entries=cv.entries||[];
-  const setCv=(patch)=>upd('cv',c=>({...CV_SEED,...(c||{}),...patch}));
+  const setCv=(patch)=>upd('cv',c=>({...mergeCV(c),...patch}));
   const delEntry=id=>setCv({entries:entries.filter(e=>e.id!==id)});
+  const counts=Object.fromEntries(Object.keys(CV_KINDS).map(k=>[k,entries.filter(e=>e.kind===k).length]));
   const shareText=`${cv.name} — ${cv.title}\n${cv.summary}\nInstagram: @${data.social?.ig1||'sajjady15'} · @${data.social?.ig2||'sajjady15_picu'}`;
+  const printTitles={education:'Education and Postgraduate Training',leadership:'Leadership and Committee Appointments',teaching:'Teaching and Academic Activities',qi:'Quality Improvement',publication:'Peer-Reviewed Publications',certificate:'Selected Courses and Workshops',conference:'Conferences',experience:'Professional Experience',skill:'Skills'};
   return <>
   <Section title="سيرتي الذاتية CV">
     <div className="card cv-hero">
       <div className="social-avatar">س</div>
-      <div className="grow"><b>{cv.name}</b><span>{cv.title}</span>
-      <small>{entries.length} إدخال في سيرتك · تتحدث تلقائيًا كل ما أضفت شهادة أو مؤتمرًا</small></div>
+      <div className="grow"><b dir="ltr">{cv.name}</b><span dir="ltr">{cv.title}</span>
+      <small>{counts.publication} منشورًا · {counts.certificate} دورة وورشة · {entries.length} إدخالًا · تتحدث تلقائيًا كل ما أضفت شهادة أو مؤتمرًا</small></div>
     </div>
     <div className="pc-actions">
       <button className="btn" onClick={()=>setSheet({kind:'cvCert'})}><Award size={17}/> إضافة شهادة / مؤتمر بصورة</button>
@@ -193,24 +257,30 @@ export function CV({data,upd,setSheet,copy,wa,notify}){
     </div>
     <div className="card">
       <h2>البيانات الأساسية</h2>
-      {[['name','الاسم (إنجليزي)'],['title','المسمى'],['email','البريد'],['phone','الجوال'],['location','المدينة']].map(([k,l])=>
+      {[['name','الاسم (إنجليزي)'],['title','المسمى'],['credentials','المؤهلات / إتمام الزمالة'],['email','البريد'],['phone','الجوال'],['location','المدينة'],['languages','اللغات']].map(([k,l])=>
         <label className="field" key={k}><span>{l}</span>
           <input dir="ltr" value={cv[k]||''} onChange={e=>setCv({[k]:e.target.value})}/></label>)}
-      <label className="field"><span>نبذة مهنية (إنجليزي)</span>
-        <textarea className="cv-summary" dir="ltr" rows={3} value={cv.summary||''} onChange={e=>setCv({summary:e.target.value})}/></label>
+      <label className="field"><span>الملف المهني (إنجليزي)</span>
+        <textarea className="cv-summary" dir="ltr" rows={6} value={cv.summary||''} onChange={e=>setCv({summary:e.target.value})}/></label>
+      <label className="field"><span>الاهتمامات السريرية (إنجليزي)</span>
+        <textarea className="cv-summary" dir="ltr" rows={3} value={cv.interests||''} onChange={e=>setCv({interests:e.target.value})}/></label>
+      <label className="field"><span>الكفاءات الأساسية (كل كفاءة في سطر)</span>
+        <textarea className="cv-summary" dir="ltr" rows={8} value={cv.competencies||''} onChange={e=>setCv({competencies:e.target.value})}/></label>
     </div>
     {Object.keys(CV_KINDS).map(kind=>{
-      const list=entries.filter(e=>e.kind===kind).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+      const list=sortedEntries(entries,kind);
+      if(!list.length&&!['certificate','conference','publication'].includes(kind))return null;
       const Icon=KIND_ICON[kind];
       return <div className="card" key={kind}>
-        <div className="card-head"><h2><Icon size={19}/> {CV_KINDS[kind]}</h2>
+        <div className="card-head"><h2><Icon size={19}/> {CV_KINDS[kind]} <small>({list.length})</small></h2>
           <button className="ghost" onClick={()=>setSheet({kind:'cvEntry',presetKind:kind})}><Plus size={15}/> إضافة</button></div>
-        {list.length===0?<Empty text="لا إدخالات بعد."/>:list.map(e=>
+        {list.length===0?<Empty text="لا إدخالات بعد."/>:list.map((e,i)=>
           <div className="cv-entry" key={e.id}>
             {e.img&&<img className="doc-img" src={e.img} alt=""/>}
-            <div className="grow"><b dir="auto">{e.title}</b>
-              <small dir="auto">{[e.org,e.date?fmtDate(e.date):'',e.end?`← ${fmtDate(e.end)}`:''].filter(Boolean).join(' · ')}</small>
-              {e.desc&&<small dir="auto">{e.desc}</small>}</div>
+            <div className="grow"><b dir="auto">{kind==='publication'?`${i+1}. `:''}{e.title}</b>
+              <small dir="auto">{[e.org,entryDate(e)].filter(Boolean).join(' · ')}</small>
+              {e.desc&&e.desc.split('\n').map((line,j)=><small dir="auto" key={j}>{line}</small>)}
+              {e.doi&&<small dir="ltr"><a href={`https://doi.org/${e.doi}`} target="_blank" rel="noreferrer">doi: {e.doi}</a></small>}</div>
             <button className="icon" title="تعديل" onClick={()=>setSheet({kind:'cvEntry',item:e})}><FileText size={16}/></button>
             <button className="icon" title="حذف" onClick={()=>delEntry(e.id)}><Trash2 size={16}/></button>
           </div>)}
@@ -221,17 +291,25 @@ export function CV({data,upd,setSheet,copy,wa,notify}){
   {/* نسخة الطباعة الإنجليزية */}
   <div className="print-cv" dir="ltr">
     <header><h1>{cv.name}</h1><h2>{cv.title}</h2>
-      <p>{[cv.location,cv.email,cv.phone,`Instagram @${data.social?.ig1||'sajjady15'} / @${data.social?.ig2||'sajjady15_picu'}`].filter(Boolean).join('  ·  ')}</p></header>
-    {cv.summary&&<section><h3>Professional Summary</h3><p>{cv.summary}</p></section>}
+      <p>{[cv.location,cv.phone,cv.email].filter(Boolean).join('  •  ')}</p>
+      {cv.credentials&&<p className="pcv-credentials"><b>{cv.credentials}</b></p>}</header>
+    {cv.summary&&<section><h3>Professional Profile</h3><p>{cv.summary}</p>
+      {cv.interests&&<p><b>Clinical interests:</b> {cv.interests}</p>}
+      {cv.languages&&<p><b>Languages:</b> {cv.languages}</p>}</section>}
+    {cv.competencies&&<section><h3>Core Competencies</h3>
+      <ul className="pcv-competencies">{cv.competencies.split('\n').filter(Boolean).map((x,i)=><li key={i}>{x}</li>)}</ul></section>}
     {Object.keys(CV_KINDS).map(kind=>{
-      const list=entries.filter(e=>e.kind===kind).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+      const list=sortedEntries(entries,kind);
       if(!list.length)return null;
-      const titles={education:'Education & Fellowship',experience:'Professional Experience',certificate:'Certificates & Courses',conference:'Conferences',publication:'Publications',skill:'Skills'};
-      return <section key={kind}><h3>{titles[kind]}</h3>
-        {list.map(e=><div className="pcv-entry" key={e.id}>
-          <div><b>{e.title}</b>{e.org&&<span> — {e.org}</span>}{e.desc&&<p>{e.desc}</p>}</div>
-          <span className="pcv-date">{e.date?new Date(e.date+'T00:00:00').getFullYear():''}{e.end?` – ${new Date(e.end+'T00:00:00').getFullYear()}`:''}</span>
+      return <section key={kind}><h3>{printTitles[kind]}</h3>
+        {list.map((e,i)=><div className="pcv-entry" key={e.id}>
+          <div><b>{kind==='publication'?`${i+1}. `:''}{e.title}</b>
+            {e.org&&<span className="pcv-org">{kind==='publication'?' ':' — '}{e.org}</span>}
+            {e.doi&&<span> doi: {e.doi}</span>}
+            {e.desc&&e.desc.split('\n').map((line,j)=><p key={j}>{line}</p>)}</div>
+          <span className="pcv-date">{entryDate(e)}</span>
         </div>)}</section>})}
+    <p className="pcv-references"><i>Professional references and letters of recommendation are available on request.</i></p>
   </div>
   </>;
 }

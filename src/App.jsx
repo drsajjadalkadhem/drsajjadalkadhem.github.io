@@ -1,6 +1,6 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {Home,FileText,Landmark,MapPin,CheckSquare,CalendarDays,Plus,Copy,Share2,Trash2,Check,Bell,Sunrise,CloudSun,ChevronRight,ChevronLeft,X,ImagePlus,ScanLine,ExternalLink,Mail,MessageCircle,Sparkles,AtSign,QrCode,LayoutGrid,Plane,Car,Target,Archive,GraduationCap,Users,IdCard} from 'lucide-react';
-import {ProfileCard,Trips,Family,Cars,Goals,Vault,CV,More,CV_KINDS,VAULT_CATS,CV_SEED} from './sections.jsx';
+import {ProfileCard,Trips,Family,Cars,Goals,Vault,CV,More,CV_KINDS,VAULT_CATS,CV_SEED,mergeCV} from './sections.jsx';
 
 const KEY='yawmi-v1';
 const empty={docs:[],accounts:[],places:[],tasks:[],routine:[],shifts:[],countdowns:[],trips:[],cars:[],goals:[],vault:[],cv:null,scheduleImg:'',social:{ig1:'sajjady15',ig2:'sajjady15_picu',telegram:'',snapchat:'',whatsapp:'',x:'',tiktok:''}};
@@ -619,8 +619,8 @@ function Sheet({sheet,close,upd,notify}){
       upd('vault',a=>[{id,title:f.title,category:f.vaultCat||'أخرى',date:f.date,notes:f.notes||'',img:f.img||'',data:f.data||'',fileName:f.fileName||''},...a])}
     if(sheet.kind==='cvEntry'||sheet.kind==='cvCert'){
       if(!f.title)return notify('ارفع صورة الشهادة أو عبّ العنوان');
-      const entry={id:sheet.item?sheet.item.id:id,kind:f.kind||'certificate',title:f.title,org:f.org||'',date:f.date||'',end:f.end||'',desc:f.desc||'',img:f.img||''};
-      upd('cv',c=>{const base={...CV_SEED,...(c||{})};const entries=base.entries||[];
+      const entry={...(sheet.item||{}),id:sheet.item?sheet.item.id:id,kind:f.kind||'certificate',title:f.title,org:f.org||'',date:f.date||'',end:f.end||'',dateLabel:f.dateLabel||'',doi:f.doi||'',desc:f.desc||'',img:f.img||''};
+      upd('cv',c=>{const base=mergeCV(c);const entries=base.entries||[];
         return{...base,entries:sheet.item?entries.map(e=>e.id===entry.id?entry:e):[entry,...entries]}});
       if(sheet.kind==='cvCert'&&!sheet.item){
         upd('vault',a=>[{id:uid(),title:f.title,category:f.kind==='conference'?'مؤتمرات':'شهادات',date:f.date,notes:f.org||'',img:f.img||'',data:f.data||'',fileName:f.fileName||''},...a]);
@@ -717,7 +717,10 @@ function Sheet({sheet,close,upd,notify}){
       <F k="title" label="العنوان (يفضل إنجليزي للـCV)" placeholder="مثال: ECMO Course Certificate"/>
       <F k="org" label="الجهة / المنظم" placeholder="مثال: SCFHS, King Faisal Specialist Hospital"/>
       <F k="date" label="التاريخ" type="date"/><F k="end" label="تاريخ الانتهاء (اختياري)" type="date"/>
-      <F k="desc" label="وصف مختصر"/>
+      <F k="dateLabel" label="نص التاريخ في CV (اختياري)" placeholder="مثال: 2023 – January 2027 (expected)" dir="ltr"/>
+      <F k="doi" label="DOI للمنشور (اختياري)" placeholder="10.xxxx/..." dir="ltr"/>
+      <label className="field"><span>وصف / تفاصيل (كل نقطة في سطر)</span>
+        <textarea className="cv-summary" dir="auto" rows={3} value={f.desc||''} onChange={e=>set('desc',e.target.value)}/></label>
     </>}
     <button className="btn big" onClick={save} disabled={!!busy}>{busy||'حفظ'}</button>
   </div></div>;
