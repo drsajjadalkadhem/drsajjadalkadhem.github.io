@@ -100,6 +100,75 @@ async function resolvePlaceInput(input){
     category:catGuess(`${name} ${geo.type||''} ${geo.cls||''}`),maps:text,lat:parsed.lat,lon:parsed.lon}};
 }
 
+
+// رموز البنوك السعودية في الآيبان (الخانتان 5-6)
+const BANKS={
+ '05':{name:'مصرف الإنماء',short:'الإنماء',mark:'إن',color:'#7a1f2b'},
+ '10':{name:'البنك الأهلي السعودي SNB',short:'الأهلي SNB',mark:'SNB',color:'#006747'},
+ '15':{name:'بنك البلاد',short:'البلاد',mark:'بلاد',color:'#8a1538'},
+ '20':{name:'بنك الرياض',short:'الرياض',mark:'رياض',color:'#003da5'},
+ '30':{name:'البنك العربي الوطني ANB',short:'العربي ANB',mark:'ANB',color:'#005b4f'},
+ '36':{name:'بنك D360',short:'D360',mark:'D360',color:'#111827'},
+ '40':{name:'البنك الأهلي السعودي SNB (سامبا سابقًا)',short:'الأهلي SNB',mark:'SNB',color:'#006747'},
+ '45':{name:'البنك السعودي الأول SAB',short:'الأول SAB',mark:'SAB',color:'#c8102e'},
+ '50':{name:'البنك السعودي الأول SAB (الأول سابقًا)',short:'الأول SAB',mark:'SAB',color:'#c8102e'},
+ '55':{name:'البنك السعودي الفرنسي BSF',short:'الفرنسي BSF',mark:'BSF',color:'#00539b'},
+ '60':{name:'بنك الجزيرة',short:'الجزيرة',mark:'جزيرة',color:'#8c6a00'},
+ '65':{name:'البنك السعودي للاستثمار SAIB',short:'الاستثمار',mark:'SAIB',color:'#00594c'},
+ '80':{name:'مصرف الراجحي',short:'الراجحي',mark:'راجحي',color:'#0038a8'},
+};
+const normDigits=t=>(t||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
+const cleanIban=t=>normDigits(t).toUpperCase().replace(/[^A-Z0-9]/g,'');
+function ibanValid(iban){
+  if(!/^SA\d{22}$/.test(iban))return false;
+  const rearr=iban.slice(4)+iban.slice(0,4);let rem=0;
+  for(const ch of rearr){const v=ch>='A'?String(ch.charCodeAt(0)-55):ch;
+    for(const d of v)rem=(rem*10+ +d)%97}
+  return rem===1;
+}
+const fmtIban=i=>cleanIban(i).replace(/(.{4})/g,'$1 ').trim();
+function bankFromIban(iban){const c=cleanIban(iban);return BANKS[c.slice(4,6)]||null}
+function extractBank(text){
+  const t=normDigits(text||'');
+  const flat=t.toUpperCase().replace(/[^A-Z0-9]/g,'');
+  let iban=(flat.match(/SA\d{22}/)||[])[0]||'';
+  // إصلاح أخطاء OCR الشائعة داخل الآيبان
+  if(!iban){const m=flat.match(/SA[0-9OILSB]{22}/);if(m){const fix=m[0].replace(/O/g,'0').replace(/[IL]/g,'1').replace(/S/g,'5').replace(/B/g,'8');if(ibanValid(fix))iban=fix}}
+  const bank=bankFromIban(iban);
+  const acct=iban?iban.slice(6).replace(/^0+/,''):'';
+  // اسم صاحب الحساب: سطر بعد كلمات مفتاحية أو أطول سطر اسمي
+  let owner='';
+  const lines=t.split(/\n+/).map(x=>x.trim()).filter(Boolean);
+  for(let i=0;i<lines.length;i++){
+    if(/اسم صاحب الحساب|اسم المستفيد|account holder|beneficiary|account name|customer name/i.test(lines[i])){
+      const after=lines[i].replace(/.*?(اسم صاحب الحساب|اسم المستفيد|account holder|beneficiary|account name|customer name)\s*[:：-]?\s*/i,'').trim();
+      owner=after.length>2?after:(lines[i+1]||'');break}
+  }
+  if(!owner){const cand=lines.filter(l=>/^[A-Za-z\u0600-\u06FF .'-]{6,60}$/.test(l)&&!/bank|iban|account|بنك|مصرف|آيبان|حساب|شهادة|certificate|statement/i.test(l));
+    owner=cand.sort((a,b)=>b.length-a.length)[0]||''}
+  // اسم البنك من النص إن غاب الآيبان
+  let bankName=bank?bank.name:'';
+  if(!bankName){for(const b of Object.values(BANKS)){if(t.includes(b.short.replace(' SNB','').replace(' SAB','').replace(' ANB','').replace(' BSF',''))){bankName=b.name;break}}}
+  return{iban:iban?fmtIban(iban):'',bank:bankName,owner:owner.trim(),account:acct,valid:iban?ibanValid(iban):false};
+}
+function BankMark({iban,bank,size=56}){
+  const b=bankFromIban(iban||'')||Object.values(BANKS).find(x=>bank&&bank.includes(x.short.split(' ')[0]));
+  const color=b?b.color:'#123a7d';
+  return <div className="bank-mark" style={{background:`linear-gradient(135deg,${color},${color}cc)`,width:size,height:size}}>
+    <span>{b?b.mark:'🏦'}</span></div>;
+}
+async function pdfText(file){
+  if(!window.pdfjsLib){await new Promise((res,rej)=>{const s=document.createElement('script');
+    s.src='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js';s.onload=res;s.onerror=rej;document.head.appendChild(s)});
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js'}
+  const buf=await file.arrayBuffer();
+  const pdf=await window.pdfjsLib.getDocument({data:buf}).promise;
+  let text='';
+  for(let i=1;i<=Math.min(pdf.numPages,4);i++){const page=await pdf.getPage(i);
+    const tc=await page.getTextContent();text+=tc.items.map(x=>x.str).join(' ')+'\n'}
+  return text;
+}
+
 function compress(file,max=1200){return new Promise((res,rej)=>{const img=new Image();const url=URL.createObjectURL(file);img.onload=()=>{const s=Math.min(1,max/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=img.width*s;c.height=img.height*s;c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);res(c.toDataURL('image/jpeg',.82))};img.onerror=rej;img.src=url})}
 
 async function ocr(dataUrl){
@@ -111,7 +180,7 @@ async function ocr(dataUrl){
     return `${y}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`}).filter(d=>{const y=+d.slice(0,4);return y>2015&&y<2045});
   const nums=[...t.replace(/[^0-9A-Za-z]/g,' ').matchAll(/\b\d{9,16}\b/g)].map(m=>m[0]);
   const iban=(t.replace(/\s/g,'').match(/SA\d{22}/i)||[])[0]||'';
-  return{expiry:dates.sort().pop()||'',number:nums[0]||'',iban,text:t};
+  return{expiry:dates.sort().pop()||'',number:nums[0]||'',iban,text:t,bankInfo:extractBank(t)};
 }
 
 export default function App(){
@@ -220,10 +289,10 @@ export default function App(){
       </Section>}
 
       {tab==='accounts'&&<Section title="الحسابات البنكية" action={()=>setSheet({kind:'account'})} actionLabel="حساب جديد">
-        {data.accounts.length===0?<Empty big text="أضف آيباناتك هنا لنسخها وإرسالها بضغطة واحدة."/>:
+        {data.accounts.length===0?<Empty big text="ارفع صورة أو ملف الحساب بس، وأنا أستخرج الآيبان وأتعرف على البنك وأرتبه لك."/>:
         <div className="cards">{data.accounts.map(a=><article className="card item" key={a.id}>
-          <div className="avatar"><Landmark/></div>
-          <div className="item-body"><b>{a.bank}</b><span>{a.owner}</span><span dir="ltr" className="num">{a.iban}</span></div>
+          <BankMark iban={a.iban} bank={a.bank}/>
+          <div className="item-body"><b>{a.bank||'حساب بنكي'}</b><span>{a.owner}</span><span dir="ltr" className="num">{fmtIban(a.iban)}</span>{a.account&&<span dir="ltr" className="num">رقم الحساب: {a.account}</span>}</div>
           <div className="row-actions">
             <button className="btn small" onClick={()=>copy(a.iban.replace(/\s/g,''))}><Copy size={16}/> نسخ الآيبان</button>
             <button title="واتساب" onClick={()=>wa(`${a.bank}\n${a.owner}\n${a.iban}`)}><MessageCircle size={18}/></button>
@@ -366,20 +435,47 @@ function Sheet({sheet,close,upd,notify}){
   const set=(k,v)=>setF(s=>({...s,[k]:v}));
   const titles={doc:'وثيقة جديدة',account:'حساب بنكي جديد',place:'مكان مفضل',task:'مهمة جديدة',routine:'خطوة روتين',shift:'مناوبة جديدة',countdown:sheet.item?'تعديل المناسبة':'مناسبة جديدة'};
 
+  const guessDocType=t=>/تأمين|insurance/i.test(t)?'تأمين سيارة':/استمارة|registration/i.test(t)?'استمارة سيارة':
+    /كرت العائلة|family/i.test(t)?'كرت عائلة':/جواز|passport/i.test(t)?'جواز سفر':/رخصة|driving/i.test(t)?'رخصة قيادة':
+    /هوية|national id|identity/i.test(t)?'هوية':null;
   const onDocFile=async file=>{
-    if(!file)return;
-    if(file.type.startsWith('image/')){const img=await compress(file);set('img',img);
-      setBusy('أقرأ الصورة…');try{const r=await ocr(img);
-        setF(s=>({...s,img,number:s.number||r.number,expiry:s.expiry||r.expiry}));
-        notify(r.number||r.expiry?'قرأت بعض البيانات، راجعها وأكد':'ما قدرت أقرأ بيانات واضحة، عبّها يدويًا');
-      }catch{notify('تعذرت القراءة التلقائية، عبّ البيانات يدويًا')}setBusy('');
-    }else notify('الملف غير صورة، عبّ البيانات يدويًا واحفظ');
+    if(!file)return;setBusy('أقرأ الملف…');
+    try{
+      let img='',r;
+      if(file.type.startsWith('image/')){img=await compress(file);set('img',img);r=await ocr(img)}
+      else if(file.type==='application/pdf'||/\.pdf$/i.test(file.name)){const text=await pdfText(file);r={text,...extractBank(text),
+        expiry:(text.match(/(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})/)||[]).slice(1).join('-'),
+        number:(text.replace(/[^0-9]/g,' ').match(/\b\d{9,16}\b/)||[])[0]||''}}
+      else{notify('ارفع صورة أو ملف PDF');setBusy('');return}
+      const gt=guessDocType(r.text||'');
+      setF(s=>({...s,img:img||s.img,type:gt||s.type,number:s.number||r.number||'',
+        expiry:s.expiry||r.expiry||'',owner:s.owner||r.bankInfo?.owner||''}));
+      notify(r.number||r.expiry?'قرأت البيانات ورتبتها، راجعها وأكد':'ما قدرت أقرأ بيانات واضحة، عبّها يدويًا');
+    }catch{notify('تعذرت القراءة التلقائية، عبّ البيانات يدويًا')}
+    setBusy('');
+  };
+  const onBankFile=async file=>{
+    if(!file)return;setBusy('أقرأ الحساب…');
+    try{
+      let info;
+      if(file.type.startsWith('image/')){const img=await compress(file);const r=await ocr(img);info=r.bankInfo;set('img',img)}
+      else if(file.type==='application/pdf'||/\.pdf$/i.test(file.name)){info=extractBank(await pdfText(file))}
+      else{notify('ارفع صورة أو ملف PDF');setBusy('');return}
+      setF(s=>({...s,bank:info.bank||s.bank,owner:info.owner||s.owner,iban:info.iban||s.iban,account:info.account||s.account}));
+      notify(info.iban?(info.valid?'تعرفت على البنك والآيبان ✓ راجع وأكد':'وجدت آيبانًا لكن تحققه غير مكتمل، راجعه'):'ما لقيت آيبانًا واضحًا، الصقه يدويًا');
+    }catch{notify('تعذرت القراءة، الصق الآيبان يدويًا')}
+    setBusy('');
+  };
+  const onIbanPaste=v=>{
+    const info=extractBank(v);
+    if(info.iban)setF(s=>({...s,iban:info.iban,bank:info.bank||s.bank,account:info.account||s.account,owner:info.owner||s.owner}));
+    else set('iban',v);
   };
 
   const save=()=>{
     const id=uid();
     if(sheet.kind==='doc'){if(!f.owner&&!f.number)return notify('عبّ الاسم أو الرقم على الأقل');upd('docs',a=>[{id,...f},...a])}
-    if(sheet.kind==='account'){if(!f.iban)return notify('عبّ الآيبان');upd('accounts',a=>[{id,...f},...a])}
+    if(sheet.kind==='account'){if(!f.iban)return notify('ارفع صورة الحساب أو الصق الآيبان');const info=extractBank(f.iban);upd('accounts',a=>[{id,...f,bank:f.bank||info.bank,iban:fmtIban(f.iban),account:f.account||info.account},...a])}
     if(sheet.kind==='place'){if(!f.name)return notify('عبّ اسم المكان');upd('places',a=>[{id,...f},...a])}
     if(sheet.kind==='task'){if(!f.title)return notify('عبّ عنوان المهمة');upd('tasks',a=>[{id,title:f.title,date:f.date,done:false},...a])}
     if(sheet.kind==='routine'){if(!f.title)return notify('عبّ الخطوة');upd('routine',a=>[...a,{id,title:f.title,doneDate:''}])}
@@ -404,7 +500,17 @@ function Sheet({sheet,close,upd,notify}){
       <F k="number" label="الرقم" dir="ltr"/>
       <F k="expiry" label="تاريخ الانتهاء" type="date"/>
     </>}
-    {sheet.kind==='account'&&<><F k="bank" label="البنك" placeholder="مثال: الراجحي"/><F k="owner" label="اسم صاحب الحساب"/><F k="iban" label="الآيبان / رقم الحساب" dir="ltr" placeholder="SA.."/></>}
+    {sheet.kind==='account'&&<>
+      <label className="upload"><ImagePlus size={26}/><b>{busy||'ارفع صورة أو ملف الحساب بس'}</b>
+        <span>شهادة آيبان، لقطة من تطبيق البنك، أو PDF — أستخرج الآيبان وأتعرف على البنك تلقائيًا</span>
+        <input type="file" accept="image/*,.pdf" hidden onChange={e=>onBankFile(e.target.files[0])}/></label>
+      {(f.bank||f.iban)&&<div className="bank-preview"><BankMark iban={f.iban} bank={f.bank}/>
+        <div><b>{f.bank||'بنك غير معروف بعد'}</b><span dir="ltr">{fmtIban(f.iban||'')}</span>
+        {f.iban&&<span className={'badge '+(ibanValid(cleanIban(f.iban))?'green':'amber')}>{ibanValid(cleanIban(f.iban))?'آيبان صحيح ✓':'تحقق من الآيبان'}</span>}</div></div>}
+      <label className="field"><span>أو الصق الآيبان هنا</span>
+        <input dir="ltr" value={f.iban||''} placeholder="SA.." onChange={e=>onIbanPaste(e.target.value)}/></label>
+      <F k="bank" label="البنك (يعبأ تلقائيًا)"/><F k="owner" label="اسم صاحب الحساب"/><F k="account" label="رقم الحساب" dir="ltr"/>
+    </>}
     {sheet.kind==='place'&&<PlaceForm f={f} set={set} setF={setF} notify={notify}/>}
     {(sheet.kind==='task'||sheet.kind==='routine')&&<><F k="title" label={sheet.kind==='task'?'المهمة':'الخطوة'}/>{sheet.kind==='task'&&<F k="date" label="التاريخ" type="date"/>}</>}
     {sheet.kind==='shift'&&<><F k="title" label="المناوبة" placeholder="مثال: مناوبة PICU ليلية"/><F k="date" label="التاريخ" type="date"/><F k="time" label="الوقت" placeholder="مثال: 7م – 7ص"/></>}
