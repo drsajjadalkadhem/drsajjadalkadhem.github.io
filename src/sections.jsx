@@ -1,5 +1,5 @@
 import React,{useMemo,useState} from 'react';
-import {Plus,Copy,Share2,Trash2,Check,ExternalLink,Mail,MessageCircle,QrCode,Plane,Car,Target,Archive,GraduationCap,Users,IdCard,Search,Printer,Download,FileText,ImagePlus,CalendarDays,MapPin,Landmark,Home,FileBadge,Award,BookOpen,Briefcase,Stethoscope,Clock,Wrench} from './icons.jsx';
+import {Plus,Copy,Share2,Trash2,Check,ExternalLink,Mail,MessageCircle,QrCode,Plane,Car,Target,Archive,GraduationCap,Users,IdCard,Search,Printer,Download,FileText,ImagePlus,CalendarDays,MapPin,Landmark,Home,FileBadge,Award,BookOpen,Briefcase,Stethoscope,Clock,Wrench,RefreshCw} from './icons.jsx';
 
 export const fmtGreg=d=>new Intl.DateTimeFormat('ar-SA-u-ca-gregory',{day:'numeric',month:'long',year:'numeric'}).format(d);
 export const fmtHijri=d=>new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura',{day:'numeric',month:'long',year:'numeric'}).format(d);
@@ -322,6 +322,7 @@ export const MORE_ITEMS=[
  ['cars','سجل السيارات','استمارة وتأمين وصيانة وتنبيهات',Car],
  ['goals','أهداف ومتابعة','أهدافك ونسب إنجازها',Target],
  ['vault','خزنة الملفات','شهادات وملفات مصنفة وقابلة للبحث',Archive],
+ ['sync','المزامنة والنسخ','انقل بياناتك بين جوالك وكمبيوترك',RefreshCw],
 ];
 export function More({setTab}){
   return <Section title="المزيد">

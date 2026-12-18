@@ -53,6 +53,9 @@ Music:<path d="M9.5 18.6V5.2A1.4 1.4 0 0 1 10.6 3.8l9.5-1.9a1.4 1.4 0 0 1 1.7 1.
 Clock:<path d="M12 2.6a9.4 9.4 0 1 0 0 18.8 9.4 9.4 0 0 0 0-18.8Zm0 3a6.4 6.4 0 1 1 0 12.8 6.4 6.4 0 0 1 0-12.8Zm-1.3 2.2h2.6v3.9l3.2 1.9-1.3 2.2-4.5-2.7Z"/>,
 Wallet:<path d="M4.5 4.5h14A2.5 2.5 0 0 1 21 7v1.2H6.2a2 2 0 0 0 0 4H21V18a2.5 2.5 0 0 1-2.5 2.5h-14A2.5 2.5 0 0 1 2 18V7a2.5 2.5 0 0 1 2.5-2.5Zm1.7 5.7a2 2 0 0 0 0 4H21v-4Zm11 1.3a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6Z"/>,
 Wrench:<path d="M20.9 6.9a5.6 5.6 0 0 1-7.4 5.3L6 19.7a2.4 2.4 0 0 1-3.4-3.4l7.5-7.5A5.6 5.6 0 0 1 15.4 1.4a.9.9 0 0 1 1.1 1.2l-2.7 3.6 2.5 2.5 3.6-2.7a.9.9 0 0 1 1 .9Z"/>,
+Lock:<path d="M12 2.6a5.4 5.4 0 0 1 5.4 5.4v2.6h1.1A2.5 2.5 0 0 1 21 13.1v6.4a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 19.5v-6.4a2.5 2.5 0 0 1 2.5-2.5h1.1V8A5.4 5.4 0 0 1 12 2.6Zm0 2.7a2.7 2.7 0 0 0-2.7 2.7v2.6h5.4V8A2.7 2.7 0 0 0 12 5.3Zm0 9.3a1.9 1.9 0 0 0-1 3.5v1.3h2v-1.3a1.9 1.9 0 0 0-1-3.5Z"/>,
+RefreshCw:<path d="M20.6 5.6A9.4 9.4 0 0 0 12 2.6a9.4 9.4 0 0 0-9.4 9.4 9.4 9.4 0 0 0 9.4 9.4 9.4 9.4 0 0 0 8.7-5.9l-2.6-.9A6.6 6.6 0 1 1 12 5.4c1.9 0 3.6.8 4.8 2.1l-2.6.2.3 2.7 6.3-.5-.5-6.3-2.6.3 1.9 1.7Z" transform="scale(.94) translate(.7 .7)"/>,
+Upload:<path d="M10.4 14.8V6.6l-2.7 2.7-2.3-2.3L12 0.4l6.6 6.6-2.3 2.3-2.7-2.7v8.2ZM4 18.6h16v2.6H4Z" transform="translate(0 2.4)"/>,
 Building:<path d="M6.5 2.8h11A1.5 1.5 0 0 1 19 4.3v17.2h-5.6v-4.4h-2.8v4.4H5V4.3A1.5 1.5 0 0 1 6.5 2.8Zm1.9 3.7v2.4h2.4V6.5Zm4.8 0v2.4h2.4V6.5ZM8.4 11v2.4h2.4V11Zm4.8 0v2.4h2.4V11Z"/>,
 };
 const make=name=>function Icon({size=24,...p}){
@@ -69,4 +72,5 @@ Archive=make('Archive'),GraduationCap=make('GraduationCap'),Users=make('Users'),
 Search=make('Search'),Printer=make('Printer'),Download=make('Download'),Award=make('Award'),
 BookOpen=make('BookOpen'),Briefcase=make('Briefcase'),Stethoscope=make('Stethoscope'),FileBadge=make('FileBadge'),
 Camera=make('Camera'),HeartPulse=make('HeartPulse'),Send=make('Send'),Ghost=make('Ghost'),Music=make('Music'),
-Clock=make('Clock'),Wallet=make('Wallet'),Wrench=make('Wrench'),Building=make('Building');
+Clock=make('Clock'),Wallet=make('Wallet'),Wrench=make('Wrench'),Building=make('Building'),
+Lock=make('Lock'),RefreshCw=make('RefreshCw'),Upload=make('Upload');

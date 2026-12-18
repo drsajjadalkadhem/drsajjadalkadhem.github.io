@@ -1,6 +1,7 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
-import {Home,FileText,Landmark,MapPin,CheckSquare,CalendarDays,Plus,Copy,Share2,Trash2,Check,Bell,Sunrise,CloudSun,ChevronRight,ChevronLeft,X,ImagePlus,ScanLine,ExternalLink,Mail,MessageCircle,Sparkles,AtSign,QrCode,LayoutGrid,Plane,Car,Target,Archive,GraduationCap,Users,IdCard,Camera,HeartPulse,Send,Ghost,Music,Clock} from './icons.jsx';
+import {Home,FileText,Landmark,MapPin,CheckSquare,CalendarDays,Plus,Copy,Share2,Trash2,Check,Bell,Sunrise,CloudSun,ChevronRight,ChevronLeft,X,ImagePlus,ScanLine,ExternalLink,Mail,MessageCircle,Sparkles,AtSign,QrCode,LayoutGrid,Plane,Car,Target,Archive,GraduationCap,Users,IdCard,Camera,HeartPulse,Send,Ghost,Music,Clock,RefreshCw} from './icons.jsx';
 import {ProfileCard,Trips,Family,Cars,Goals,Vault,CV,More,CV_KINDS,VAULT_CATS,CV_SEED,mergeCV} from './sections.jsx';
+import {SyncSection,loadMeta,saveMeta,diffMeta,mergeData,loadConfig,loadSession,cloudPull,cloudPush} from './sync.jsx';
 
 const KEY='yawmi-v1';
 const empty={docs:[],accounts:[],places:[],tasks:[],routine:[],shifts:[],countdowns:[],trips:[],cars:[],goals:[],vault:[],cv:null,scheduleImg:'',social:{ig1:'sajjady15',ig2:'sajjady15_picu',telegram:'',snapchat:'',whatsapp:'',x:'',tiktok:''}};
@@ -191,6 +192,47 @@ export default function App(){
   const[weather,setWeather]=useState(null);
   const[sheet,setSheet]=useState(null); // {kind, item?}
   const[install,setInstall]=useState(()=>!localStorage.getItem('yawmi-install-dismissed')&&!window.matchMedia('(display-mode: standalone)').matches);
+  const[meta,setMeta]=useState(loadMeta);
+  const[syncStatus,setSyncStatus]=useState('');
+  const prevData=useRef(data);
+  const suppressDiff=useRef(false);
+  const lastCloudHash=useRef('');
+  const cloudReady=()=>{const c=loadConfig();return c&&loadSession()?c:null};
+  const applyMerged=(mergedData,mergedMeta)=>{
+    suppressDiff.current=true;prevData.current=mergedData;
+    setData({...empty,...mergedData,social:{...empty.social,...(mergedData.social||{})}});
+    setMeta(mergedMeta);saveMeta(mergedMeta);
+  };
+  // ختم التعديلات المحلية لدمج الأحدث عند المزامنة
+  useEffect(()=>{
+    if(suppressDiff.current){suppressDiff.current=false;prevData.current=data;return}
+    setMeta(m=>{const nm=diffMeta(prevData.current,data,m);prevData.current=data;
+      if(nm!==m)saveMeta(nm);return nm});
+  },[data]);
+  // سحابة: سحب ودمج عند الفتح، ورفع تلقائي بعد كل تعديل
+  useEffect(()=>{const cfg=cloudReady();if(!cfg)return;
+    (async()=>{try{setSyncStatus('أتحقق من السحابة…');
+      const row=await cloudPull(cfg);
+      if(row?.payload?.data){
+        setData(cur=>{const merged=mergeData(cur,row.payload.data,loadMeta(),row.payload.meta,Date.parse(row.updated_at)||0);
+          suppressDiff.current=true;prevData.current=merged.data;
+          setMeta(merged.meta);saveMeta(merged.meta);
+          lastCloudHash.current=JSON.stringify(merged.data);
+          return{...empty,...merged.data,social:{...empty.social,...(merged.data.social||{})}}});
+      }
+      setSyncStatus('المزامنة السحابية مفعّلة');
+    }catch{setSyncStatus('تعذر الاتصال بالسحابة، بياناتك المحلية محفوظة')}})();
+  },[]);
+  useEffect(()=>{const cfg=cloudReady();if(!cfg)return;
+    const hash=JSON.stringify(data);
+    if(hash===lastCloudHash.current)return;
+    const t=setTimeout(async()=>{try{await cloudPush(cfg,data,meta);
+      lastCloudHash.current=hash;
+      localStorage.setItem('yawmi-last-sync',String(Date.now()));
+      setSyncStatus('تمت المزامنة تلقائيًا');
+    }catch{setSyncStatus('تعذر الرفع للسحابة، سيُعاد عند التعديل التالي')}},2500);
+    return()=>clearTimeout(t);
+  },[data,meta]);
 
   useEffect(()=>{try{localStorage.setItem(KEY,JSON.stringify(data))}catch{notify('مساحة التخزين ممتلئة، احذف صورًا كبيرة')}},[data]);
   useEffect(()=>{fetch('https://api.open-meteo.com/v1/forecast?latitude=25.43&longitude=49.59&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&timezone=Asia%2FRiyadh').then(r=>r.json()).then(setWeather).catch(()=>{})},[]);
@@ -214,7 +256,7 @@ export default function App(){
   const todayShift=data.shifts.find(s=>s.date===todayStr());
 
   const tabs=[['home','الرئيسية',Home],['docs','الوثائق',FileText],['accounts','الحسابات',Landmark],['places','الأماكن',MapPin],['tasks','المهام',CheckSquare],['shifts','المناوبات',CalendarDays],['social','حساباتي',AtSign],
-    ['profile','بطاقة التعريف',IdCard],['cv','سيرتي الذاتية',GraduationCap],['trips','محفظة السفر',Plane],['family','ألبوم العائلة',Users],['cars','سجل السيارات',Car],['goals','أهداف ومتابعة',Target],['vault','خزنة الملفات',Archive]];
+    ['profile','بطاقة التعريف',IdCard],['cv','سيرتي الذاتية',GraduationCap],['trips','محفظة السفر',Plane],['family','ألبوم العائلة',Users],['cars','سجل السيارات',Car],['goals','أهداف ومتابعة',Target],['vault','خزنة الملفات',Archive],['sync','المزامنة والنسخ',RefreshCw]];
   const mobileTabs=[['home','الرئيسية',Home],['docs','الوثائق',FileText],['accounts','الحسابات',Landmark],['tasks','المهام',CheckSquare],['more','المزيد',LayoutGrid]];
 
   return <div className="app">
@@ -222,7 +264,7 @@ export default function App(){
     <aside className="sidebar">
       <div className="brand"><img src="./icon-192.png" alt=""/><div><b>يومي</b><span>لوحة سجاد الشخصية</span></div></div>
       {tabs.map(([id,label,Icon])=><button key={id} className={tab===id?'nav on':'nav'} onClick={()=>setTab(id)}><Icon size={20}/>{label}</button>)}
-      <div className="side-note">بياناتك محفوظة على هذا الجهاز حاليًا. المزامنة السحابية وحساب زوجتك في المرحلة الثانية.</div>
+      <div className="side-note">{syncStatus||'بياناتك على هذا الجهاز. فعّل النقل أو المزامنة من قسم «المزامنة والنسخ» لتظهر في كل أجهزتك.'}</div>
     </aside>
 
     <main key={tab} className="screen">
@@ -281,6 +323,7 @@ export default function App(){
             <button onClick={()=>setTab('profile')}><IdCard/> بطاقة تعريفي</button>
             <button onClick={()=>setSheet({kind:'trip'})}><Plane/> رحلة جديدة</button>
             <button onClick={()=>setTab('vault')}><Archive/> خزنة الملفات</button>
+            <button onClick={()=>setTab('sync')}><RefreshCw/> المزامنة والنسخ</button>
           </div>
         </section>
       </>}
@@ -335,6 +378,7 @@ export default function App(){
       {tab==='goals'&&<Goals data={data} upd={upd} setSheet={setSheet}/>}
       {tab==='vault'&&<Vault data={data} upd={upd} setSheet={setSheet} copy={copy} wa={wa}/>}
       {tab==='cv'&&<CV data={data} upd={upd} setSheet={setSheet} copy={copy} wa={wa} notify={notify}/>}
+      {tab==='sync'&&<SyncSection data={data} meta={meta} applyMerged={applyMerged} notify={notify} copy={copy} syncStatus={syncStatus}/>}
     </main>
 
     <nav className="tabbar"><span className="tab-ind" style={{transform:`translateX(${-(Math.max(0,mobileTabs.findIndex(t=>t[0]===tab||(t[0]==='more'&&!mobileTabs.some(x=>x[0]===tab)))))*100}%)`}}/>{mobileTabs.map(([id,label,Icon])=><button key={id} className={tab===id||(id==='more'&&!mobileTabs.some(t=>t[0]===tab))?'on':''} onClick={()=>setTab(id)}><Icon size={21}/><span>{label}</span></button>)}</nav>
